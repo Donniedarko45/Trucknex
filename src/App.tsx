@@ -1,278 +1,254 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
-import {
-  ArrowUpRight,
-  ArrowRight,
-  Check,
-  Menu,
-  X,
-  ScanLine,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Menu, X } from "lucide-react";
 import HomePage from "./pages/HomePage";
-import {
-  SolutionsPage,
-  NetworkPage,
-  AboutPage,
-  ContactPage,
-  TrackPage,
-} from "./pages/SupportingPages";
+import { Brand } from "./components/Brand";
+import { WhatsAppIcon } from "./components/Icons";
+import { CONTACT, SERVICES, WHATSAPP_LINKS } from "./data/content";
 
-const MotionStudy = lazy(() => import("./pages/MotionStudy"));
-
-export function Brand({ light = false }: { light?: boolean }) {
-  return (
-    <Link
-      to="/"
-      aria-label="Trucknex home"
-      className={`brand ${light ? "brand-light" : ""}`}
-    >
-      <span className="brand-mark">
-        <svg viewBox="0 0 36 36" aria-hidden="true">
-          <path d="M5 9h26v7H17v16H9V16H5z" fill="currentColor" />
-          <path d="m22 20 8-5v17h-8z" fill="currentColor" />
-        </svg>
-      </span>
-      <span>
-        trucknex<span className="brand-dot">.</span>
-      </span>
-    </Link>
-  );
-}
+const NAV_ITEMS = [
+  { label: "Services", href: "#services" },
+  { label: "How it works", href: "#how-it-works" },
+  { label: "About", href: "#about" },
+  { label: "Partners", href: "#partner" },
+  { label: "Contact", href: "#contact" },
+];
 
 function Header() {
-  const [open, setOpen] = useState(false);
-  const location = useLocation();
+  const [scrolled, setScrolled] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const lastY = useRef(0);
+  const focusWithin = useRef(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
-    setOpen(false);
-  }, [location.pathname]);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      if (menuOpen || focusWithin.current || y < 120) setHidden(false);
+      else if (y > lastY.current + 8) setHidden(true);
+      else if (y < lastY.current - 8) setHidden(false);
+      lastY.current = y;
     };
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
-  }, [open]);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    const closeOnDesktop = () => {
+      if (window.innerWidth > 900) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", closeOnDesktop);
+    document.documentElement.classList.add("menu-open");
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", closeOnDesktop);
+      document.documentElement.classList.remove("menu-open");
+    };
+  }, [menuOpen]);
+
+  const close = () => setMenuOpen(false);
+
   return (
-    <header className="site-header">
+    <header
+      className="site-header"
+      data-scrolled={scrolled || menuOpen}
+      data-hidden={hidden && !menuOpen}
+      onFocus={() => {
+        focusWithin.current = true;
+        setHidden(false);
+      }}
+      onBlur={() => {
+        focusWithin.current = false;
+      }}
+    >
       <div className="container header-inner">
-        <Brand />
-        <nav aria-label="Main navigation" className="desktop-nav">
-          <NavLink to="/solutions" className="nav-link">
-            Solutions
-          </NavLink>
-          <NavLink to="/network" className="nav-link">
-            Our network
-          </NavLink>
-          <NavLink to="/about" className="nav-link">
-            Our story
-          </NavLink>
+        <Brand onClick={close} />
+
+        <nav className="desktop-nav" aria-label="Primary">
+          {NAV_ITEMS.map((item) => (
+            <a key={item.href} href={item.href} className="nav-link">
+              {item.label}
+            </a>
+          ))}
         </nav>
+
         <div className="header-actions">
-          <Link to="/track" className="track-link">
-            <ScanLine size={17} />
-            Track a shipment
-          </Link>
-          <Link to="/contact" className="button button-dark button-sm header-cta">
-            Let’s get moving <ArrowUpRight size={17} />
-          </Link>
+          <a
+            href={WHATSAPP_LINKS.general}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-primary btn-sm header-cta"
+          >
+            <WhatsAppIcon size={16} />
+            <span className="header-cta-label">
+              WhatsApp<span className="header-cta-extra"> us</span>
+            </span>
+          </a>
+          <button
+            ref={toggleRef}
+            type="button"
+            className="menu-toggle"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
         </div>
-        <button
-          className="menu-toggle"
-          onClick={() => setOpen(!open)}
-          aria-label={open ? "Close navigation" : "Open navigation"}
-          aria-expanded={open}
-          aria-controls="mobile-navigation"
-        >
-          {open ? <X /> : <Menu />}
-        </button>
       </div>
-      {open && (
-        <nav
-          id="mobile-navigation"
-          aria-label="Mobile navigation"
-          className="mobile-nav"
-        >
-          <Link to="/solutions">
-            Solutions <ArrowUpRight />
-          </Link>
-          <Link to="/network">
-            Our network <ArrowUpRight />
-          </Link>
-          <Link to="/about">
-            Our story <ArrowUpRight />
-          </Link>
-          <Link to="/track">
-            Track a shipment <ScanLine />
-          </Link>
-          <Link to="/contact">
-            Let’s get moving <ArrowUpRight />
-          </Link>
-        </nav>
-      )}
+
+      <nav
+        id="mobile-menu"
+        className="mobile-menu"
+        aria-label="Mobile"
+        hidden={!menuOpen}
+      >
+        <div className="container">
+          {NAV_ITEMS.map((item) => (
+            <a key={item.href} href={item.href} onClick={close}>
+              {item.label}
+            </a>
+          ))}
+          <a href={CONTACT.phoneHref} className="mobile-menu-call" onClick={close}>
+            Call {CONTACT.phoneDisplay}
+          </a>
+        </div>
+      </nav>
     </header>
   );
 }
 
+/** Floating WhatsApp shortcut: shown once the hero is gone, hidden again at the closing call to action. */
+function FloatingWhatsApp() {
+  const [visible, setVisible] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const hero = document.querySelector(".hero");
+    const closing = document.querySelector(".closing");
+    const footer = document.querySelector(".site-footer");
+    if (!hero || !("IntersectionObserver" in window)) return;
+    const state = new Map<Element, boolean>();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => state.set(entry.target, entry.isIntersecting));
+      const heroVisible = state.get(hero) ?? true;
+      const endVisible =
+        (closing && state.get(closing)) || (footer && state.get(footer));
+      setVisible(!heroVisible && !endVisible);
+    });
+    [hero, closing, footer].forEach((node) => node && observer.observe(node));
+    return () => observer.disconnect();
+  }, [pathname]);
+
+  return (
+    <a
+      href={WHATSAPP_LINKS.general}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="floating-whatsapp"
+      data-visible={visible}
+      aria-hidden={!visible}
+      tabIndex={visible ? undefined : -1}
+    >
+      <WhatsAppIcon size={20} />
+      <span>Chat with us</span>
+    </a>
+  );
+}
+
 function Footer() {
-  const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+  const year = new Date().getFullYear();
+
   return (
     <footer className="site-footer">
       <div className="container">
         <div className="footer-top">
-          <div className="footer-intro">
-            <Brand light />
-            <h2>
-              Built for
-              {" "}<br />
-              what’s next.
-            </h2>
-            <span className="footer-made">
-              <span /> INDIA. EVERY DIRECTION.
-            </span>
+          <Brand />
+          <nav className="footer-nav" aria-label="Footer">
+            {NAV_ITEMS.map((item) => (
+              <a key={item.href} href={item.href}>
+                {item.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+
+        <div className="footer-grid">
+          <div className="footer-about">
+            <p className="footer-company">{CONTACT.companyName}</p>
+            <p>{CONTACT.positioning}.</p>
           </div>
-          <div className="footer-links">
-            <span>THE PLATFORM</span>
-            <Link to="/solutions">Freight solutions</Link>
-            <Link to="/network">Our network</Link>
-            <Link to="/track">Track a shipment</Link>
-            <Link to="/solutions?for=carriers">Fleet partners</Link>
+
+          <div className="footer-col">
+            <h2>Services</h2>
+            <ul className="footer-services">
+              {SERVICES.map((service) => (
+                <li key={service.id}>
+                  <a href={`#${service.id}`}>{service.title}</a>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="footer-links">
-            <span>THE COMPANY</span>
-            <Link to="/about">Our story</Link>
-            <Link to="/contact">Get in touch</Link>
-            <Link to="/contact">Work with us</Link>
-          </div>
-          <div className="footer-newsletter">
-            <span>KEEP YOUR NEXT MOVE IN SIGHT.</span>
-            <p>Fresh thinking from a world in motion.</p>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setSubscribed(true);
-              }}
-            >
-              <label className="sr-only" htmlFor="newsletter-email">
-                Email for updates
-              </label>
-              <input
-                id="newsletter-email"
-                type="email"
-                required
-                placeholder="Your email address"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setSubscribed(false);
-                }}
-                autoComplete="email"
-                enterKeyHint="send"
-              />
-              <button aria-label="Subscribe to updates">
-                {subscribed ? <Check size={19} /> : <ArrowRight size={19} />}
-              </button>
-            </form>
-            {subscribed && (
-              <small role="status">
-                You’re on the demo list. No email was sent.
-              </small>
-            )}
+
+          <div className="footer-col">
+            <h2>Contact</h2>
+            <ul>
+              <li>
+                <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
+              </li>
+              <li>
+                <a href={WHATSAPP_LINKS.general} target="_blank" rel="noopener noreferrer">
+                  WhatsApp
+                </a>
+              </li>
+              <li>
+                <a href={CONTACT.emailHref}>{CONTACT.email}</a>
+              </li>
+            </ul>
           </div>
         </div>
-        <div className="footer-wordmark" aria-hidden="true">
-          trucknex<span>.</span>
-          <ArrowUpRight strokeWidth={0.7} />
-        </div>
+
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Trucknex</span>
-          <span>Frontend concept · sample data</span>
-          <a href="#top">
-            Back to top <ArrowUpRight size={13} />
-          </a>
+          <span>
+            © {year} {CONTACT.companyName}. All rights reserved.
+          </span>
+          <a href="#top">Back to top</a>
         </div>
       </div>
     </footer>
   );
 }
 
-function NotFound() {
-  return (
-    <main className="container not-found">
-      <span className="eyebrow">404 / A SMALL DETOUR</span>
-      <h1>
-        Back to
-        {" "}<br />
-        the right road.
-      </h1>
-      <p>This page doesn’t exist. Let’s find your next move.</p>
-      <Link to="/" className="button button-dark">
-        Back to home <ArrowUpRight size={18} />
-      </Link>
-    </main>
-  );
-}
-
 export default function App() {
-  const location = useLocation();
-  useEffect(() => {
-    const keyboard = () => {
-      document.documentElement.dataset.input = "keyboard";
-    };
-    const pointer = () => {
-      document.documentElement.dataset.input = "pointer";
-    };
-    document.addEventListener("keydown", keyboard, { passive: true });
-    document.addEventListener("pointerdown", pointer, { passive: true });
-    return () => {
-      document.removeEventListener("keydown", keyboard);
-      document.removeEventListener("pointerdown", pointer);
-    };
-  }, []);
-  useEffect(() => {
-    if (location.hash) {
-      requestAnimationFrame(() =>
-        document.getElementById(location.hash.slice(1))?.scrollIntoView(),
-      );
-    } else {
-      window.scrollTo({ top: 0, behavior: "instant" });
-    }
-    const titles: Record<string, string> = {
-      "/": "Freight that moves you forward",
-      "/solutions": "Freight solutions",
-      "/network": "Our network",
-      "/about": "Built for what’s next",
-      "/contact": "Let’s get moving",
-      "/track": "Track your shipment",
-      "/motion-study": "Motion studio",
-    };
-    document.title = `Trucknex — ${titles[location.pathname] || "Page not found"}`;
-  }, [location.pathname, location.hash]);
-  if (location.pathname === "/motion-study")
-    return (
-      <Suspense fallback={<main className="motion-study-loading" />}>
-        <MotionStudy />
-      </Suspense>
-    );
   return (
     <div id="top">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <Header />
-      <div id="main-content">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/solutions" element={<SolutionsPage />} />
-          <Route path="/network" element={<NetworkPage />} />
-          <Route path="/about" element={<AboutPage />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/track" element={<TrackPage />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </div>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/about" element={<Navigate to="/#about" replace />} />
+        <Route path="/solutions" element={<Navigate to="/#services" replace />} />
+        <Route path="/network" element={<Navigate to="/#progress" replace />} />
+        <Route path="/contact" element={<Navigate to="/#contact" replace />} />
+        <Route path="/track" element={<Navigate to="/#gps-tracking" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
       <Footer />
+      <FloatingWhatsApp />
     </div>
   );
 }

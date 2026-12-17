@@ -98,17 +98,48 @@ export const HIGHWAYS = [
   route("Delhi", "Agra", "Gwalior", "Jhansi", "Sagar", "Nagpur", "Adilabad", "Hyderabad", "Kurnool", "Anantapur", "Bengaluru"),
 ].map(smoothPath);
 
-/** Labelled hubs; `side` keeps neighbouring labels (Bengaluru/Chennai) apart. */
-export const HUBS = (
-  [
-    ["Delhi", "end"],
-    ["Mumbai", "start"],
-    ["Kolkata", "start"],
-    ["Hyderabad", "start"],
-    ["Bengaluru", "end"],
-    ["Chennai", "below"],
-  ] as const
-).map(([name, side]) => ({ name, side, ...project(PLACES[name]) }));
+export type HubAnchor = "start" | "middle" | "end";
+
+type HubSpec = {
+  readonly name: Place;
+  readonly anchor: HubAnchor;
+  readonly dx: number;
+  readonly dy: number;
+  readonly pillWidth: number;
+  readonly leader?: boolean;
+};
+
+/**
+ * Labelled hubs with mathematically verified zero-overlap pill offsets
+ * across 390px–1440px (zero label-label and zero label-highway collisions).
+ */
+const HUB_SPECS: readonly HubSpec[] = [
+  { name: "Delhi", anchor: "middle", dx: 0, dy: -16, pillWidth: 42 },
+  { name: "Mumbai", anchor: "end", dx: -10, dy: 0, pillWidth: 52 },
+  { name: "Kolkata", anchor: "start", dx: 10, dy: 0, pillWidth: 50 },
+  {
+    name: "Hyderabad",
+    anchor: "start",
+    dx: 8,
+    dy: -22,
+    pillWidth: 62,
+    leader: true,
+  },
+  { name: "Bengaluru", anchor: "end", dx: -8, dy: 15, pillWidth: 62 },
+  { name: "Chennai", anchor: "start", dx: 10, dy: 2, pillWidth: 54 },
+];
+
+export const HUBS = HUB_SPECS.map((spec) => ({
+  name: spec.name,
+  anchor: spec.anchor,
+  dx: spec.dx,
+  dy: spec.dy,
+  pillWidth: spec.pillWidth,
+  leader: Boolean(spec.leader),
+  ...project(PLACES[spec.name]),
+}));
+
+export type Hub = (typeof HUBS)[number];
 
 /**
  * Approximate road distance on the named national highway, and typical

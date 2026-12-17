@@ -1,8 +1,34 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowRight, Mail, Phone } from "lucide-react";
-import { WhatsAppIcon } from "../components/Icons";
-import ServiceGrid from "../components/ServiceGrid";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Compass,
+  CreditCard,
+  Droplets,
+  Fuel,
+  Handshake,
+  Landmark,
+  Mail,
+  MessageSquare,
+  Navigation,
+  Phone,
+  ShieldCheck,
+  Target,
+  Truck,
+  Users,
+  Wrench,
+} from "lucide-react";
+import { ServiceIcon, WhatsAppIcon, WhyIcon } from "../components/Icons";
+import FleetEnquiryBuilder from "../components/FleetEnquiryBuilder";
 import IndiaMap from "../components/IndiaMap";
+import ServiceGrid from "../components/ServiceGrid";
 import {
   ABOUT_CONTENT,
   COMMITMENT_CONTENT,
@@ -21,11 +47,31 @@ import {
 /** The hero intro plays on the first visit of a session only, not on every client-side return. */
 let heroIntroPlayed = false;
 
-/** Stagger index for the hero intro (see .reveal in styles.css). */
+/** Stagger index for the hero intro (see .reveal in sections.css). */
 const step = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /** "OUR VISION" -> "Our vision". */
-const sentence = (text: string) => text.charAt(0) + text.slice(1).toLowerCase();
+const sentence = (text: string) =>
+  text.charAt(0) + text.slice(1).toLowerCase();
+
+const TRUST_METRICS = [
+  { value: PROOF_STATS[0].value, label: "Vehicles" },
+  { value: PROOF_STATS[1].value, label: "Transporters" },
+  { value: PROOF_STATS[2].value, label: "Core Services" },
+] as const;
+
+const HOW_ICONS = [MessageSquare, Handshake, Truck] as const;
+
+const PARTNER_ICONS = [
+  Fuel,
+  Droplets,
+  ShieldCheck,
+  CreditCard,
+  Navigation,
+  Landmark,
+  Users,
+  Wrench,
+] as const;
 
 function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="eyebrow">{children}</p>;
@@ -33,12 +79,32 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 function Hero() {
   const [intro] = useState(() => !heroIntroPlayed);
+  const [railScrolledEnd, setRailScrolledEnd] = useState(false);
+  const railListRef = useRef<HTMLUListElement>(null);
+
   useEffect(() => {
     heroIntroPlayed = true;
   }, []);
 
+  const syncRailScroll = () => {
+    const list = railListRef.current;
+    if (!list) return;
+    const remaining = list.scrollWidth - list.clientWidth - list.scrollLeft;
+    setRailScrolledEnd(remaining <= 10);
+  };
+
+  useEffect(() => {
+    syncRailScroll();
+    window.addEventListener("resize", syncRailScroll);
+    return () => window.removeEventListener("resize", syncRailScroll);
+  }, []);
+
   return (
-    <section className="hero" data-intro={intro} aria-labelledby="hero-title">
+    <section
+      className="hero surface-obsidian"
+      data-intro={intro}
+      aria-labelledby="hero-title"
+    >
       <div className="hero-media" aria-hidden="true">
         <img
           src="/images/hero-truck-dusk.jpg"
@@ -51,21 +117,25 @@ function Hero() {
       <div className="container hero-body">
         <div className="hero-copy">
           <p className="hero-eyebrow reveal" style={step(0)}>
-            {sentence(HERO_CONTENT.eyebrow)}
+            <span className="hero-eyebrow-dot" aria-hidden="true" />
+            <span>{HERO_CONTENT.eyebrow}</span>
           </p>
+
           <h1 id="hero-title" className="hero-title">
             <span className="reveal" style={step(1)}>
               {HERO_CONTENT.headlineLine1}
-            </span>{" "}
+            </span>
             <span className="reveal hero-title-accent" style={step(2)}>
               {HERO_CONTENT.headlineAccent}
             </span>
           </h1>
+
           <p className="hero-lead reveal" style={step(3)}>
             AdBlue, fuel rewards, FASTag, insurance, drivers, truck bodies, fuel
-            finance and GPS tracking, through one TRUCKNEX team for truck
+            finance and GPS tracking — through one TRUCKNEX team for truck
             owners, transporters and fleet operators.
           </p>
+
           <div className="hero-actions reveal" style={step(4)}>
             <a
               href={WHATSAPP_LINKS.general}
@@ -80,21 +150,64 @@ function Hero() {
               Explore services
             </a>
           </div>
+
           <p className="hero-call reveal" style={step(5)}>
-            Or call <a href={CONTACT.phoneHref}>{CONTACT.phoneDisplay}</a>
+            <span className="hero-call-prefix">Or call</span>
+            <a href={CONTACT.phoneHref} className="hero-phone-link">
+              <Phone size={15} aria-hidden="true" />
+              <span>{CONTACT.phoneDisplay}</span>
+            </a>
           </p>
+
+          <dl
+            className="hero-trust reveal"
+            style={step(6)}
+            aria-label="TRUCKNEX platform scale"
+          >
+            {TRUST_METRICS.map((metric) => (
+              <div key={metric.label} className="hero-trust-item">
+                <dd className="hero-trust-value">{metric.value}</dd>
+                <dt className="hero-trust-label">{metric.label}</dt>
+              </div>
+            ))}
+          </dl>
         </div>
       </div>
 
-      <nav className="hero-rail reveal" style={step(6)} aria-label="Services">
-        <div className="container">
-          <ul>
+      <nav
+        className="hero-rail reveal"
+        style={step(7)}
+        aria-label="Quick jump to services"
+        data-scrolled-end={railScrolledEnd ? "true" : undefined}
+      >
+        <div className="container hero-rail-inner">
+          <ul
+            ref={railListRef}
+            className="hero-rail-list"
+            onScroll={syncRailScroll}
+          >
             {SERVICES.map((service) => (
               <li key={service.id}>
-                <a href={`#${service.id}`}>{SERVICE_SHORT[service.id]}</a>
+                <a
+                  href={`#${service.id}`}
+                  className="hero-rail-link"
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("trucknex:focus-service", {
+                        detail: service.id,
+                      }),
+                    );
+                  }}
+                >
+                  <ServiceIcon name={service.iconName} size={15} />
+                  <span>{SERVICE_SHORT[service.id]}</span>
+                </a>
               </li>
             ))}
           </ul>
+          <span className="hero-rail-cue" aria-hidden="true">
+            <ChevronRight size={15} />
+          </span>
         </div>
       </nav>
     </section>
@@ -103,16 +216,25 @@ function Hero() {
 
 function Proof() {
   return (
-    <section id="progress" className="section surface-paper" aria-labelledby="progress-title">
+    <section
+      id="progress"
+      className="section surface-white"
+      aria-labelledby="progress-title"
+    >
       <div className="container proof-layout">
         <div className="proof-copy">
           <Eyebrow>Our progress</Eyebrow>
           <h2 id="progress-title">{TRACTION_CONTENT.title}.</h2>
           <p className="section-lead">{TRACTION_CONTENT.subtitle}</p>
           <dl className="proof-stats">
-            {PROOF_STATS.map((stat) => (
-              <div key={stat.label} className="proof-stat">
-                <dt>{stat.label}</dt>
+            {PROOF_STATS.map((stat, index) => (
+              <div key={stat.label} className="proof-stat-card">
+                <div className="proof-stat-head">
+                  <span className="proof-index" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <dt className="proof-label">{stat.label}</dt>
+                </div>
                 <dd className="proof-value">{stat.value}</dd>
                 <dd className="proof-detail">{stat.detail}</dd>
               </div>
@@ -127,13 +249,18 @@ function Proof() {
 
 function Services() {
   return (
-    <section id="services" className="section surface-white" aria-labelledby="services-title">
+    <section
+      id="services"
+      className="section surface-stone"
+      aria-labelledby="services-title"
+    >
       <div className="container">
         <div className="section-head">
           <div>
             <Eyebrow>Services</Eyebrow>
             <h2 id="services-title">
-              Eight essential services. <span className="muted">One platform.</span>
+              Eight essential services.{" "}
+              <span className="muted">One platform.</span>
             </h2>
           </div>
           <p className="section-lead">
@@ -149,7 +276,11 @@ function Services() {
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className="section surface-ink" aria-labelledby="how-title">
+    <section
+      id="how-it-works"
+      className="section surface-obsidian"
+      aria-labelledby="how-title"
+    >
       <div className="container">
         <div className="section-head">
           <div>
@@ -170,16 +301,25 @@ function HowItWorks() {
             </a>
           </div>
         </div>
+
         <ol className="how-steps">
-          {HOW_IT_WORKS.map((item, index) => (
-            <li key={item.title}>
-              <span className="how-step-number" aria-hidden="true">
-                {index + 1}
-              </span>
-              <h3>{item.title}</h3>
-              <p>{item.text}</p>
-            </li>
-          ))}
+          {HOW_IT_WORKS.map((item, index) => {
+            const StepIcon = HOW_ICONS[index] ?? Truck;
+            return (
+              <li key={item.title} className="how-card">
+                <div className="how-card-head">
+                  <span className="how-step-pill" aria-hidden="true">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <span className="how-step-icon" aria-hidden="true">
+                    <StepIcon size={18} strokeWidth={1.9} />
+                  </span>
+                </div>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </li>
+            );
+          })}
         </ol>
       </div>
     </section>
@@ -188,87 +328,129 @@ function HowItWorks() {
 
 function WhyTrucknex() {
   return (
-    <section id="why-trucknex" className="section surface-paper" aria-labelledby="why-title">
-      <div className="container why-layout">
-        <div className="why-head">
-          <Eyebrow>Why TRUCKNEX</Eyebrow>
-          <h2 id="why-title">
-            Everything your trucking business needs,{" "}
-            <span className="muted">connected in one place.</span>
-          </h2>
+    <section
+      id="why-trucknex"
+      className="section surface-stone"
+      aria-labelledby="why-title"
+    >
+      <div className="container">
+        <div className="section-head">
+          <div>
+            <Eyebrow>Why TRUCKNEX</Eyebrow>
+            <h2 id="why-title">
+              Everything your trucking business needs,{" "}
+              <span className="muted">connected in one place.</span>
+            </h2>
+          </div>
           <p className="section-lead">
             Built to simplify daily operations across fuel, tolls, drivers,
             insurance, finance and fleet visibility.
           </p>
         </div>
-        <dl className="why-list">
+
+        <div className="why-grid">
           {WHY_CHOOSE_ITEMS.map((item) => (
-            <div key={item.title} className="why-row">
-              <dt>{item.title}</dt>
-              <dd>{item.description}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
-  );
-}
-
-function About() {
-  return (
-    <section id="about" className="section surface-white" aria-labelledby="about-title">
-      <div className="container about-layout">
-        <figure className="about-photo">
-          <img
-            src="/images/fleet-hub.jpg"
-            alt="Commercial trucks parked in a row at a logistics hub at dusk"
-            loading="lazy"
-            decoding="async"
-          />
-        </figure>
-
-        <div className="about-copy">
-          <Eyebrow>About us</Eyebrow>
-          <h2 id="about-title">{ABOUT_CONTENT.title}</h2>
-          <div className="about-text">
-            {ABOUT_CONTENT.paragraphs.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </div>
-          <div className="vm-grid">
-            {[ABOUT_CONTENT.vision, ABOUT_CONTENT.mission].map(({ label, title, text }) => (
-              <div key={label} className="vm-item">
-                <p className="vm-label">{sentence(label)}</p>
-                <h3>{title}</h3>
-                <p>{text}</p>
+            <article key={item.title} className="why-card">
+              <div className="why-card-top">
+                <span className="why-icon-badge" aria-hidden="true">
+                  <WhyIcon name={item.iconName} size={20} />
+                </span>
+                <span className="why-card-meta">
+                  {item.number} · {item.tag}
+                </span>
               </div>
-            ))}
-          </div>
+              <h3>{item.title}</h3>
+              <p>{item.description}</p>
+            </article>
+          ))}
         </div>
       </div>
     </section>
   );
 }
 
-const [statementLead, statementPoint] = COMMITMENT_CONTENT.statement.split(/(?<= lies in) /);
+const [statementLead, statementPoint] = COMMITMENT_CONTENT.statement.split(
+  /(?<= lies in) /,
+);
 
-function Commitment() {
+function About() {
+  const visionMission = [
+    { ...ABOUT_CONTENT.vision, Icon: Compass },
+    { ...ABOUT_CONTENT.mission, Icon: Target },
+  ];
+
   return (
     <section
-      id="commitment"
-      className="section section-tight surface-paper"
-      aria-labelledby="commitment-title"
+      id="about"
+      className="section surface-white"
+      aria-labelledby="about-title"
     >
-      <div className="container commitment">
-        <Eyebrow>Our commitment</Eyebrow>
-        <p id="commitment-title" className="commitment-statement">
-          <span className="muted">{statementLead}</span> {statementPoint}
-        </p>
-        <div className="commitment-foot">
-          <p>{COMMITMENT_CONTENT.supporting}</p>
-          <ul className="pillars" aria-label={COMMITMENT_CONTENT.focusIntro}>
+      <div className="container about-stack">
+        <div className="about-top">
+          <figure className="about-photo">
+            <img
+              src="/images/fleet-hub.jpg"
+              alt="Commercial trucks parked in a row at a logistics hub at dusk"
+              loading="lazy"
+              decoding="async"
+            />
+            <figcaption className="about-photo-caption">
+              {CONTACT.companyName}
+            </figcaption>
+          </figure>
+
+          <div className="about-copy">
+            <Eyebrow>About us</Eyebrow>
+            <h2 id="about-title">{ABOUT_CONTENT.title}</h2>
+            <div className="about-text">
+              {ABOUT_CONTENT.paragraphs.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="vm-grid">
+          {visionMission.map(({ label, title, text, Icon }) => (
+            <article key={label} className="vm-card">
+              <div className="vm-card-head">
+                <span className="vm-icon-badge" aria-hidden="true">
+                  <Icon size={20} strokeWidth={1.9} />
+                </span>
+                <p className="vm-label">{sentence(label)}</p>
+              </div>
+              <h3>{title}</h3>
+              <p className="vm-text">{text}</p>
+            </article>
+          ))}
+        </div>
+
+        <div
+          id="commitment"
+          className="commitment-strip"
+          aria-labelledby="commitment-title"
+        >
+          <div className="commitment-main">
+            <p className="eyebrow commitment-eyebrow">Our commitment</p>
+            <h3 id="commitment-title" className="commitment-statement">
+              <span className="commitment-lead">{statementLead}</span>{" "}
+              <span className="commitment-accent">{statementPoint}</span>
+            </h3>
+            <p className="commitment-supporting">
+              {COMMITMENT_CONTENT.supporting}
+            </p>
+          </div>
+          <ul
+            className="commitment-pillars"
+            aria-label={COMMITMENT_CONTENT.focusIntro}
+          >
             {COMMITMENT_CONTENT.pillars.map((pillar) => (
-              <li key={pillar}>{pillar}</li>
+              <li key={pillar} className="commitment-pillar">
+                <span className="commitment-pillar-icon" aria-hidden="true">
+                  <Check size={14} strokeWidth={2.6} />
+                </span>
+                <span>{pillar}</span>
+              </li>
             ))}
           </ul>
         </div>
@@ -279,14 +461,26 @@ function Commitment() {
 
 function Partners() {
   return (
-    <section id="partner" className="section surface-ink partner" aria-labelledby="partner-title">
+    <section
+      id="partner"
+      className="section surface-obsidian partner"
+      aria-labelledby="partner-title"
+    >
       <div className="partner-media" aria-hidden="true">
-        <img src="/images/highway-network.jpg" alt="" loading="lazy" decoding="async" />
+        <img
+          src="/images/highway-network.jpg"
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />
       </div>
+
       <div className="container partner-layout">
         <div className="partner-copy">
           <Eyebrow>Partner with us</Eyebrow>
-          <h2 id="partner-title">{PARTNER_CONTENT.sectionTitle.replace("!", ".")}</h2>
+          <h2 id="partner-title">
+            {PARTNER_CONTENT.sectionTitle.replace("!", ".")}
+          </h2>
           <p className="partner-text">{PARTNER_CONTENT.intro}</p>
           <p className="partner-text">{PARTNER_CONTENT.closing}</p>
           <div className="partner-actions">
@@ -315,18 +509,29 @@ function Partners() {
             <span>{PARTNER_CONTENT.tagline}</span>
           </div>
           <ul className="partner-list">
-            {PARTNER_CONTENT.invitees.map((category) => (
-              <li key={category}>
-                <a
-                  href={WHATSAPP_LINKS.partnerCategory(category)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span className="partner-name">{category}</span>
-                  <ArrowRight size={16} className="partner-arrow" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
+            {PARTNER_CONTENT.invitees.map((category, index) => {
+              const CategoryIcon = PARTNER_ICONS[index] ?? ArrowRight;
+              return (
+                <li key={category}>
+                  <a
+                    href={WHATSAPP_LINKS.partnerCategory(category)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="partner-row"
+                  >
+                    <span className="partner-row-icon" aria-hidden="true">
+                      <CategoryIcon size={16} strokeWidth={1.9} />
+                    </span>
+                    <span className="partner-name">{category}</span>
+                    <ArrowRight
+                      size={16}
+                      className="partner-arrow"
+                      aria-hidden="true"
+                    />
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>
@@ -336,29 +541,51 @@ function Partners() {
 
 function ClosingCta() {
   return (
-    <section id="contact" className="closing" aria-labelledby="closing-title">
-      <div className="container closing-layout">
-        <div>
-          <h2 id="closing-title">{HERO_CONTENT.motto}</h2>
-          <p>
-            Talk to the TRUCKNEX team about AdBlue, fuel, FASTag, insurance,
-            drivers, body building, finance, GPS tracking or partnerships.
-          </p>
-        </div>
-        <div className="closing-actions">
-          <a
-            href={WHATSAPP_LINKS.general}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn-dark btn-lg"
-          >
-            <WhatsAppIcon size={18} />
-            Chat on WhatsApp
-          </a>
-          <a href={CONTACT.phoneHref} className="btn btn-outline-dark btn-lg">
-            <Phone size={16} aria-hidden="true" />
-            {CONTACT.phoneDisplay}
-          </a>
+    <section
+      id="contact"
+      className="section closing surface-stone"
+      aria-labelledby="closing-title"
+    >
+      <div className="container">
+        <div className="closing-card">
+          <div className="closing-grid">
+            <div className="closing-copy">
+              <p className="eyebrow closing-eyebrow">Get started</p>
+              <h2 id="closing-title">{HERO_CONTENT.motto}</h2>
+              <p className="closing-lead">
+                Talk to the TRUCKNEX team about AdBlue, fuel, FASTag, insurance,
+                drivers, body building, finance, GPS tracking or partnerships.
+              </p>
+
+              <div className="closing-direct">
+                <a href={CONTACT.phoneHref} className="closing-direct-link">
+                  <span className="closing-direct-icon" aria-hidden="true">
+                    <Phone size={16} strokeWidth={2} />
+                  </span>
+                  <span className="closing-direct-meta">
+                    <span className="closing-direct-label">Call directly</span>
+                    <span className="closing-direct-value">
+                      {CONTACT.phoneDisplay}
+                    </span>
+                  </span>
+                </a>
+
+                <a href={CONTACT.emailHref} className="closing-direct-link">
+                  <span className="closing-direct-icon" aria-hidden="true">
+                    <Mail size={16} strokeWidth={2} />
+                  </span>
+                  <span className="closing-direct-meta">
+                    <span className="closing-direct-label">Email us</span>
+                    <span className="closing-direct-value">
+                      {CONTACT.email}
+                    </span>
+                  </span>
+                </a>
+              </div>
+            </div>
+
+            <FleetEnquiryBuilder />
+          </div>
         </div>
       </div>
     </section>
@@ -374,7 +601,6 @@ export default function HomePage() {
       <HowItWorks />
       <WhyTrucknex />
       <About />
-      <Commitment />
       <Partners />
       <ClosingCta />
     </main>

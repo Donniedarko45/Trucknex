@@ -1,113 +1,388 @@
-import { useEffect, useState } from "react";
-import { HIGHWAYS, HUBS, MAP, OUTLINE_PATH } from "../data/networkData";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  CORRIDORS,
+  HIGHWAYS,
+  HUBS,
+  MAP,
+  NETWORK_MOTION,
+  OUTLINE_PATH,
+  type Corridor,
+  type Hub,
+} from "../data/networkData";
 import { prefersReducedMotion, useInView } from "../hooks/useInView";
 
 /** Seconds a dot takes to run each highway; varied so the dots never move in step. */
 const RUN_SECONDS = [11, 12, 7, 15, 13, 14];
 
+const PILL_HEIGHT = 17;
+
+type RouteOption = {
+  readonly id: string;
+  readonly label: string;
+  readonly highway: string | null;
+  readonly corridor: Corridor | null;
+};
+
+const ROUTE_OPTIONS: readonly RouteOption[] = [
+  { id: "all", label: "All Routes", highway: null, corridor: null },
+  ...CORRIDORS.map((corridor) => ({
+    id: corridor.id,
+    label: `${corridor.from} ⇄ ${corridor.to}`,
+    highway: corridor.highway,
+    corridor,
+  })),
+];
+
+function pillRectFor(hub: Hub) {
+  const anchorX = hub.x + hub.dx;
+  const x =
+    hub.anchor === "start"
+      ? anchorX
+      : hub.anchor === "end"
+        ? anchorX - hub.pillWidth
+        : anchorX - hub.pillWidth / 2;
+  const y = hub.y + hub.dy - PILL_HEIGHT / 2;
+  return {
+    x,
+    y,
+    width: hub.pillWidth,
+    height: PILL_HEIGHT,
+    centerX: x + hub.pillWidth / 2,
+    centerY: hub.y + hub.dy,
+  };
+}
+
 export default function IndiaMap() {
-  const [ref, inView] = useInView<HTMLDivElement>(0.35);
-  const [moving, setMoving] = useState(false);
+  const [ref, inView] = useInView<HTMLElement>(0.25);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    prefersReducedMotion(),
+  );
+  const [selectedId, setSelectedId] = useState<string>("all");
+  const [keyboardSwitch, setKeyboardSwitch] = useState(false);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
-    if (inView && !prefersReducedMotion()) setMoving(true);
-  }, [inView]);
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  const activeOption =
+    ROUTE_OPTIONS.find((option) => option.id === selectedId) ??
+    ROUTE_OPTIONS[0];
+  const selectedCorridor = activeOption.corridor;
+
+  const drawn = inView || reducedMotion;
+  const showMotion = inView && !reducedMotion;
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const total = ROUTE_OPTIONS.length;
+    let nextIndex = -1;
+
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = (index + 1) % total;
+        break;
+      case "ArrowLeft":
+        nextIndex = (index - 1 + total) % total;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = total - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    setKeyboardSwitch(true);
+    setSelectedId(ROUTE_OPTIONS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
+  const corridorDurationSec = selectedCorridor
+    ? Math.max(
+        5.5,
+        Number(
+          ((selectedCorridor.km * NETWORK_MOTION.msPerKm) / 210).toFixed(1),
+        ),
+      )
+    : 8;
 
   return (
-    <figure ref={ref} className="india-map" data-drawn={inView}>
-      <svg
-        viewBox={`0 0 ${MAP.width} ${MAP.height}`}
-        role="img"
-        aria-labelledby="india-map-title"
+    <figure
+      ref={ref}
+      className="india-console"
+      data-drawn={drawn}
+      data-mode={selectedCorridor ? "corridor" : "all"}
+      data-instant={keyboardSwitch ? "true" : undefined}
+    >
+      <div className="india-console-head">
+        <div
+          className="india-tabs"
+          role="tablist"
+          aria-label="Freight corridors"
+        >
+          {ROUTE_OPTIONS.map((option, index) => {
+            const isSelected = option.id === selectedId;
+            return (
+              <button
+                key={option.id}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                id={`corridor-tab-${option.id}`}
+                type="button"
+                role="tab"
+                className="india-tab"
+                aria-selected={isSelected}
+                aria-controls="india-map-panel"
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => {
+                  setKeyboardSwitch(false);
+                  setSelectedId(option.id);
+                }}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                <span className="india-tab-label">{option.label}</span>
+                {option.highway && (
+                  <span className="india-tab-code">{option.highway}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div
+        id="india-map-panel"
+        role="tabpanel"
+        aria-labelledby={`corridor-tab-${selectedId}`}
+        className="india-stage"
       >
-        <title id="india-map-title">
-          Map of India showing the Golden Quadrilateral and NH44 national
-          highways linking Delhi, Mumbai, Kolkata, Chennai, Bengaluru and
-          Hyderabad
-        </title>
-        <defs>
-          <clipPath id="india-land">
-            <path d={OUTLINE_PATH} />
-          </clipPath>
-          <pattern
-            id="india-dots"
-            width="7"
-            height="7"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle cx="3.5" cy="3.5" r="0.9" />
-          </pattern>
-        </defs>
+        <svg
+          viewBox={`0 0 ${MAP.width} ${MAP.height}`}
+          role="img"
+          aria-labelledby="india-map-title"
+          className="india-svg"
+        >
+          <title id="india-map-title">
+            {selectedCorridor
+              ? `Map of India highlighting the ${selectedCorridor.from} to ${selectedCorridor.to} freight corridor via ${selectedCorridor.highway}`
+              : "Map of India showing the Golden Quadrilateral and NH44 national highways linking Delhi, Mumbai, Kolkata, Chennai, Bengaluru and Hyderabad"}
+          </title>
 
-        <path className="india-land" d={OUTLINE_PATH} />
-        <rect
-          className="india-dots"
-          width={MAP.width}
-          height={MAP.height}
-          fill="url(#india-dots)"
-          clipPath="url(#india-land)"
-        />
-        <path className="india-edge" d={OUTLINE_PATH} />
+          <defs>
+            <clipPath id="india-land">
+              <path d={OUTLINE_PATH} />
+            </clipPath>
+            <pattern
+              id="india-dots"
+              width="8"
+              height="8"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="4" cy="4" r="0.85" />
+            </pattern>
+            <filter
+              id="india-corridor-glow"
+              x="-20%"
+              y="-20%"
+              width="140%"
+              height="140%"
+            >
+              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
 
-        <g className="india-roads">
-          {HIGHWAYS.map((d, index) => (
-            <path
-              key={d}
-              id={`india-road-${index}`}
-              d={d}
-              pathLength={1}
-              style={{ transitionDelay: `${index * 140}ms` }}
-            />
-          ))}
-        </g>
+          <path className="india-land" d={OUTLINE_PATH} />
+          <rect
+            className="india-dots"
+            width={MAP.width}
+            height={MAP.height}
+            fill="url(#india-dots)"
+            clipPath="url(#india-land)"
+          />
+          <path className="india-edge" d={OUTLINE_PATH} />
 
-        {moving && (
-          <g className="india-traffic" aria-hidden="true">
+          <g className="india-roads">
             {HIGHWAYS.map((d, index) => (
-              <circle key={d} r="3.2">
+              <path
+                key={d}
+                id={`india-road-${index}`}
+                d={d}
+                pathLength={1}
+                style={
+                  reducedMotion
+                    ? undefined
+                    : { transitionDelay: `${index * 90}ms` }
+                }
+              />
+            ))}
+          </g>
+
+          {selectedCorridor && (
+            <g className="india-corridor-layer">
+              <path
+                className="india-corridor-halo"
+                d={selectedCorridor.path}
+                filter="url(#india-corridor-glow)"
+              />
+              <path
+                id="india-active-corridor"
+                className="india-corridor-active"
+                d={selectedCorridor.path}
+              />
+            </g>
+          )}
+
+          {showMotion && !selectedCorridor && (
+            <g className="india-traffic" aria-hidden="true">
+              {HIGHWAYS.map((d, index) => (
+                <circle key={d} r="2.8">
+                  <animateMotion
+                    dur={`${RUN_SECONDS[index]}s`}
+                    begin={`${0.6 + index * 0.35}s`}
+                    repeatCount="indefinite"
+                    keyPoints={index % 2 ? "1;0" : "0;1"}
+                    keyTimes="0;1"
+                    calcMode="linear"
+                  >
+                    <mpath href={`#india-road-${index}`} />
+                  </animateMotion>
+                </circle>
+              ))}
+            </g>
+          )}
+
+          {showMotion && selectedCorridor && (
+            <g className="india-traffic india-traffic-focus" aria-hidden="true">
+              <circle key={selectedCorridor.id} r="3.4">
                 <animateMotion
-                  dur={`${RUN_SECONDS[index]}s`}
-                  begin={`${1.2 + index * 0.35}s`}
+                  dur={`${corridorDurationSec}s`}
+                  begin="0.1s"
                   repeatCount="indefinite"
-                  keyPoints={index % 2 ? "1;0" : "0;1"}
+                  keyPoints="0;1"
                   keyTimes="0;1"
                   calcMode="linear"
                 >
-                  <mpath href={`#india-road-${index}`} />
+                  <mpath href="#india-active-corridor" />
                 </animateMotion>
               </circle>
-            ))}
-          </g>
-        )}
+            </g>
+          )}
 
-        <g className="india-hubs">
-          {HUBS.map((hub, index) => {
-            const below = hub.side === "below";
-            const anchor = hub.side === "below" ? "middle" : hub.side;
-            const dx = below ? 0 : hub.side === "end" ? -9 : 9;
-            return (
-              <g
-                key={hub.name}
-                className="india-hub"
-                style={{ transitionDelay: `${500 + index * 70}ms` }}
-              >
-                <circle cx={hub.x} cy={hub.y} r="4.5" />
-                <text
-                  x={hub.x + dx}
-                  y={hub.y}
-                  dy={below ? "1.25em" : "0.35em"}
-                  textAnchor={anchor}
+          <g className="india-hubs">
+            {HUBS.map((hub, index) => {
+              const pill = pillRectFor(hub);
+              const isEndpoint = selectedCorridor
+                ? hub.name === selectedCorridor.from ||
+                  hub.name === selectedCorridor.to
+                : true;
+              const isHighlighted = Boolean(selectedCorridor && isEndpoint);
+
+              return (
+                <g
+                  key={hub.name}
+                  className="india-hub"
+                  data-active={isEndpoint ? "true" : "false"}
+                  data-highlight={isHighlighted ? "true" : undefined}
+                  style={
+                    reducedMotion
+                      ? undefined
+                      : { transitionDelay: `${280 + index * 45}ms` }
+                  }
                 >
-                  {hub.name}
-                </text>
-              </g>
-            );
-          })}
-        </g>
-      </svg>
-      <figcaption>
-        <span className="india-key" aria-hidden="true" />
-        Golden Quadrilateral and NH44, the highways linking India's metros
+                  {hub.leader && (
+                    <line
+                      className="india-hub-leader"
+                      x1={hub.x + 2}
+                      y1={hub.y - 3}
+                      x2={pill.x + 3}
+                      y2={pill.y + pill.height}
+                    />
+                  )}
+                  {isHighlighted && (
+                    <circle
+                      className="india-hub-ring"
+                      cx={hub.x}
+                      cy={hub.y}
+                      r="8"
+                    />
+                  )}
+                  <circle
+                    className="india-hub-dot"
+                    cx={hub.x}
+                    cy={hub.y}
+                    r={isHighlighted ? 4.8 : 4}
+                  />
+                  <rect
+                    className="india-hub-pill"
+                    x={pill.x}
+                    y={pill.y}
+                    width={pill.width}
+                    height={pill.height}
+                    rx="4.5"
+                  />
+                  <text
+                    className="india-hub-label"
+                    x={pill.centerX}
+                    y={pill.centerY}
+                    dy="0.34em"
+                    textAnchor="middle"
+                  >
+                    {hub.name}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+
+      <figcaption className="india-telemetry" aria-live="polite">
+        {selectedCorridor ? (
+          <>
+            <div className="india-telemetry-route">
+              <span className="india-highway-badge">
+                {selectedCorridor.highway}
+              </span>
+              <span className="india-telemetry-via">
+                Via {selectedCorridor.via.join(" · ")}
+              </span>
+            </div>
+            <div className="india-telemetry-stats">
+              <span>{selectedCorridor.km.toLocaleString("en-IN")} km</span>
+              <span className="india-telemetry-sep" aria-hidden="true">
+                ·
+              </span>
+              <span>{selectedCorridor.transit}</span>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="india-telemetry-route">
+              <span className="india-key" aria-hidden="true" />
+              <span className="india-telemetry-title">
+                Golden Quadrilateral &amp; NH44
+              </span>
+            </div>
+            <div className="india-telemetry-stats">
+              <span>6 major hubs connected</span>
+            </div>
+          </>
+        )}
       </figcaption>
     </figure>
   );

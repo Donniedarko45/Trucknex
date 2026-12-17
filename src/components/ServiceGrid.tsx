@@ -1,48 +1,107 @@
-import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { ArrowUpRight, Check } from "lucide-react";
+import { ServiceIcon } from "./Icons";
 import {
   SERVICE_GROUPS,
   SERVICES,
   WHATSAPP_LINKS,
   type ServiceItem,
 } from "../data/content";
+import { prefersReducedMotion } from "../hooks/useInView";
 
-const byId = new Map(SERVICES.map((service) => [service.id, service]));
+type FilterId = "all" | (typeof SERVICE_GROUPS)[number]["id"];
 
-/** One photo per service, in public/images/services/<service id>.jpg. */
-const photoFor = (id: string) => `/images/services/${id}.jpg`;
+type FilterTab = {
+  readonly id: FilterId;
+  readonly label: string;
+  readonly count: number;
+  readonly summary: string;
+  readonly serviceIds: readonly string[];
+};
 
-function ServicePhoto({ id }: { id: string }) {
-  // A missing photo collapses the frame instead of showing a broken image.
-  const [missing, setMissing] = useState(false);
-  if (missing) return null;
-  return (
-    <div className="service-photo">
-      <img
-        src={photoFor(id)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        onError={() => setMissing(true)}
-      />
-    </div>
-  );
-}
+const GROUP_LABELS: Record<(typeof SERVICE_GROUPS)[number]["id"], string> = {
+  "running-costs": "Cut Running Costs",
+  "protect-track": "Protect & Track",
+  "drivers-vehicles": "Drivers & Vehicles",
+};
 
-function ServiceCard({ service }: { service: ServiceItem }) {
+const FILTER_TABS: readonly FilterTab[] = [
+  {
+    id: "all",
+    label: "All Services",
+    count: SERVICES.length,
+    summary: "All eight essential trucking services through one TRUCKNEX team.",
+    serviceIds: SERVICES.map((service) => service.id),
+  },
+  ...SERVICE_GROUPS.map((group) => ({
+    id: group.id,
+    label: GROUP_LABELS[group.id],
+    count: group.serviceIds.length,
+    summary: group.summary,
+    serviceIds: group.serviceIds,
+  })),
+];
+
+const SERVICE_BY_ID = new Map<string, ServiceItem>(
+  SERVICES.map((service) => [service.id, service]),
+);
+
+function ServiceCard({
+  service,
+  isTargeted,
+}: {
+  service: ServiceItem;
+  isTargeted: boolean;
+}) {
   const titleId = `${service.id}-title`;
+
   return (
-    <article id={service.id} className="service-card" aria-labelledby={titleId}>
-      <ServicePhoto id={service.id} />
-      <h4 id={titleId}>{service.title}</h4>
-      <p>{service.description}</p>
+    <article
+      id={service.id}
+      className="service-card"
+      data-targeted={isTargeted ? "true" : undefined}
+      aria-labelledby={titleId}
+    >
+      <div className="service-card-top">
+        <span className="service-icon-badge" aria-hidden="true">
+          <ServiceIcon name={service.iconName} size={20} />
+        </span>
+        <div className="service-meta">
+          <span className="service-number">{service.number}</span>
+          <span className="service-tag">{service.tag}</span>
+        </div>
+      </div>
+
+      <h3 id={titleId} className="service-title">
+        {service.title}
+      </h3>
+      <p className="service-desc">{service.description}</p>
+
+      <ul
+        className="service-highlights"
+        aria-label={`${service.title} highlights`}
+      >
+        {service.telemetry.highlights.map((highlight) => (
+          <li key={highlight}>
+            <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+            <span>{highlight}</span>
+          </li>
+        ))}
+      </ul>
+
       <a
         className="service-link"
         href={WHATSAPP_LINKS.service(service.title)}
         target="_blank"
         rel="noopener noreferrer"
       >
-        Enquire on WhatsApp
+        <span>Enquire on WhatsApp</span>
         <span className="sr-only"> about {service.title}</span>
         <ArrowUpRight size={16} aria-hidden="true" />
       </a>
@@ -51,27 +110,189 @@ function ServiceCard({ service }: { service: ServiceItem }) {
 }
 
 export default function ServiceGrid() {
+  const [activeFilter, setActiveFilter] = useState<FilterId>("all");
+  const [targetedId, setTargetedId] = useState<string | null>(null);
+  const [keyboardSwitch, setKeyboardSwitch] = useState(false);
+
+  const activeFilterRef = useRef<FilterId>(activeFilter);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const targetTimerRef = useRef<number | null>(null);
+
+  activeFilterRef.current = activeFilter;
+
+  const focusServiceById = useCallback(
+    (serviceId: string, shouldScroll: boolean) => {
+      if (!SERVICE_BY_ID.has(serviceId)) return;
+
+      const currentTab =
+        FILTER_TABS.find((tab) => tab.id === activeFilterRef.current) ??
+        FILTER_TABS[0];
+      const hiddenByFilter = !currentTab.serviceIds.includes(serviceId);
+
+      if (hiddenByFilter) {
+        setKeyboardSwitch(false);
+        setActiveFilter("all");
+      }
+
+      setTargetedId(serviceId);
+      if (targetTimerRef.current !== null) {
+        window.clearTimeout(targetTimerRef.current);
+      }
+      targetTimerRef.current = window.setTimeout(() => {
+        setTargetedId((current) => (current === serviceId ? null : current));
+        targetTimerRef.current = null;
+      }, 2400);
+
+      if (shouldScroll || hiddenByFilter) {
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            const card = document.getElementById(serviceId);
+            card?.scrollIntoView({
+              behavior: prefersReducedMotion() ? "auto" : "smooth",
+              block: "center",
+            });
+          });
+        });
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const syncFromHash = (shouldScroll: boolean) => {
+      const hashId = window.location.hash.replace(/^#/, "");
+      if (hashId && SERVICE_BY_ID.has(hashId)) {
+        focusServiceById(hashId, shouldScroll);
+      }
+    };
+
+    syncFromHash(false);
+
+    const onHashChange = () => syncFromHash(true);
+    const onFocusService = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
+      if (typeof customEvent.detail === "string") {
+        focusServiceById(customEvent.detail, true);
+      }
+    };
+    const onDocumentClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const anchor = target?.closest<HTMLAnchorElement>('a[href^="#"]');
+      const href = anchor?.getAttribute("href");
+      if (!href) return;
+      const serviceId = href.slice(1);
+      if (SERVICE_BY_ID.has(serviceId)) {
+        focusServiceById(serviceId, true);
+      }
+    };
+
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("trucknex:focus-service", onFocusService);
+    document.addEventListener("click", onDocumentClick);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("trucknex:focus-service", onFocusService);
+      document.removeEventListener("click", onDocumentClick);
+      if (targetTimerRef.current !== null) {
+        window.clearTimeout(targetTimerRef.current);
+      }
+    };
+  }, [focusServiceById]);
+
+  const currentTab =
+    FILTER_TABS.find((tab) => tab.id === activeFilter) ?? FILTER_TABS[0];
+  const visibleServices = currentTab.serviceIds
+    .map((id) => SERVICE_BY_ID.get(id))
+    .filter((service): service is ServiceItem => Boolean(service));
+
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const total = FILTER_TABS.length;
+    let nextIndex = -1;
+
+    switch (event.key) {
+      case "ArrowRight":
+        nextIndex = (index + 1) % total;
+        break;
+      case "ArrowLeft":
+        nextIndex = (index - 1 + total) % total;
+        break;
+      case "Home":
+        nextIndex = 0;
+        break;
+      case "End":
+        nextIndex = total - 1;
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    setKeyboardSwitch(true);
+    setActiveFilter(FILTER_TABS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
   return (
-    <div className="service-groups">
-      {SERVICE_GROUPS.map((group) => (
-        <section
-          key={group.id}
-          className="service-group"
-          data-size={group.serviceIds.length}
-          aria-labelledby={`${group.id}-title`}
+    <div
+      className="services-shell"
+      data-instant={keyboardSwitch ? "true" : undefined}
+    >
+      <div className="service-filter-bar">
+        <div
+          className="service-tabs"
+          role="tablist"
+          aria-label="Filter trucking services by category"
         >
-          <header className="service-group-head">
-            <h3 id={`${group.id}-title`}>{group.title}</h3>
-            <p>{group.summary}</p>
-          </header>
-          <div className="service-cards">
-            {group.serviceIds.map((id) => {
-              const service = byId.get(id);
-              return service ? <ServiceCard key={id} service={service} /> : null;
-            })}
-          </div>
-        </section>
-      ))}
+          {FILTER_TABS.map((tab, index) => {
+            const isSelected = tab.id === activeFilter;
+            return (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  tabRefs.current[index] = node;
+                }}
+                id={`service-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                className="service-tab"
+                aria-selected={isSelected}
+                aria-controls="service-cards-panel"
+                tabIndex={isSelected ? 0 : -1}
+                onClick={() => {
+                  setKeyboardSwitch(false);
+                  setActiveFilter(tab.id);
+                }}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                <span>{tab.label}</span>
+                <span className="service-tab-count">{tab.count}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="service-filter-summary" aria-live="polite">
+          {currentTab.summary}
+        </p>
+      </div>
+
+      <div
+        id="service-cards-panel"
+        role="tabpanel"
+        aria-labelledby={`service-tab-${activeFilter}`}
+        className="service-cards"
+        data-layout={activeFilter === "all" ? "all" : "filtered"}
+      >
+        {visibleServices.map((service) => (
+          <ServiceCard
+            key={service.id}
+            service={service}
+            isTargeted={targetedId === service.id}
+          />
+        ))}
+      </div>
     </div>
   );
 }

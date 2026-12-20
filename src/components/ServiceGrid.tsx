@@ -5,7 +5,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { ArrowUpRight, Check } from "lucide-react";
+import { motion } from "motion/react";
+import { ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import { ServiceIcon } from "./Icons";
 import {
   SERVICE_GROUPS,
@@ -48,6 +49,8 @@ const FILTER_TABS: readonly FilterTab[] = [
   })),
 ];
 
+const RUNNING_COST_IDS = new Set<string>(SERVICE_GROUPS[0].serviceIds);
+
 const SERVICE_BY_ID = new Map<string, ServiceItem>(
   SERVICES.map((service) => [service.id, service]),
 );
@@ -59,12 +62,16 @@ function ServiceCard({
   service: ServiceItem;
   isTargeted: boolean;
 }) {
+  const [specsOpen, setSpecsOpen] = useState(false);
   const titleId = `${service.id}-title`;
+  const specsId = `${service.id}-specs`;
+  const accent = RUNNING_COST_IDS.has(service.id) ? "solar" : "cyan";
 
   return (
     <article
       id={service.id}
-      className="service-card"
+      className="service-card specular-card"
+      data-accent={accent}
       data-targeted={isTargeted ? "true" : undefined}
       aria-labelledby={titleId}
     >
@@ -95,6 +102,33 @@ function ServiceCard({
         ))}
       </ul>
 
+      <div className="service-specs-wrap">
+        <button
+          type="button"
+          className="service-specs-toggle"
+          aria-expanded={specsOpen}
+          aria-controls={specsId}
+          onClick={() => setSpecsOpen((open) => !open)}
+        >
+          <span>{specsOpen ? "Hide specs" : "View specs"}</span>
+          <ChevronDown size={15} className="service-specs-chevron" aria-hidden="true" />
+        </button>
+
+        {specsOpen && (
+          <div id={specsId} className="service-specs">
+            <dl className="service-metrics">
+              {service.telemetry.metrics.map((metric) => (
+                <div key={metric.label} className="service-metric-row">
+                  <dt>{metric.label}</dt>
+                  <dd>{metric.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="service-specs-note">{service.telemetry.trackLabel}</p>
+          </div>
+        )}
+      </div>
+
       <a
         className="service-link"
         href={WHATSAPP_LINKS.service(service.title)}
@@ -112,7 +146,7 @@ function ServiceCard({
 export default function ServiceGrid() {
   const [activeFilter, setActiveFilter] = useState<FilterId>("all");
   const [targetedId, setTargetedId] = useState<string | null>(null);
-  const [keyboardSwitch, setKeyboardSwitch] = useState(false);
+  const [viaKeyboard, setViaKeyboard] = useState(false);
 
   const activeFilterRef = useRef<FilterId>(activeFilter);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -130,7 +164,7 @@ export default function ServiceGrid() {
       const hiddenByFilter = !currentTab.serviceIds.includes(serviceId);
 
       if (hiddenByFilter) {
-        setKeyboardSwitch(false);
+        setViaKeyboard(true);
         setActiveFilter("all");
       }
 
@@ -141,7 +175,7 @@ export default function ServiceGrid() {
       targetTimerRef.current = window.setTimeout(() => {
         setTargetedId((current) => (current === serviceId ? null : current));
         targetTimerRef.current = null;
-      }, 2400);
+      }, 2600);
 
       if (shouldScroll || hiddenByFilter) {
         window.requestAnimationFrame(() => {
@@ -230,15 +264,19 @@ export default function ServiceGrid() {
     }
 
     event.preventDefault();
-    setKeyboardSwitch(true);
+    setViaKeyboard(true);
     setActiveFilter(FILTER_TABS[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   };
 
+  const pillTransition = viaKeyboard
+    ? { duration: 0 }
+    : { type: "spring" as const, bounce: 0, duration: 0.3 };
+
   return (
     <div
       className="services-shell"
-      data-instant={keyboardSwitch ? "true" : undefined}
+      data-instant={viaKeyboard ? "true" : undefined}
     >
       <div className="service-filter-bar">
         <div
@@ -262,13 +300,23 @@ export default function ServiceGrid() {
                 aria-controls="service-cards-panel"
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => {
-                  setKeyboardSwitch(false);
+                  setViaKeyboard(false);
                   setActiveFilter(tab.id);
                 }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
-                <span>{tab.label}</span>
-                <span className="service-tab-count">{tab.count}</span>
+                {isSelected && (
+                  <motion.span
+                    layoutId="service-filter-pill"
+                    className="service-tab-pill"
+                    transition={pillTransition}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="service-tab-content">
+                  <span>{tab.label}</span>
+                  <span className="service-tab-count">{tab.count}</span>
+                </span>
               </button>
             );
           })}

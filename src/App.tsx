@@ -1,8 +1,27 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { ArrowUp, Mail, Menu, Phone, X } from "lucide-react";
+import { MotionConfig, motion } from "motion/react";
+import {
+  ArrowUp,
+  LayoutGrid,
+  Mail,
+  Menu,
+  Phone,
+  Route as RouteIcon,
+  Search,
+  Send,
+  X,
+} from "lucide-react";
 import HomePage from "./pages/HomePage";
 import { Brand } from "./components/Brand";
+import CommandPalette from "./components/CommandPalette";
 import { WhatsAppIcon } from "./components/Icons";
 import { CONTACT, SERVICES, WHATSAPP_LINKS } from "./data/content";
 
@@ -20,82 +39,43 @@ const FOCUSABLE_SELECTOR =
 interface HeaderProps {
   menuOpen: boolean;
   setMenuOpen: Dispatch<SetStateAction<boolean>>;
+  paletteOpen: boolean;
+  onOpenPalette: (viaKeyboard: boolean) => void;
+  activeSection: string;
 }
 
-function Header({ menuOpen, setMenuOpen }: HeaderProps) {
+function Header({
+  menuOpen,
+  setMenuOpen,
+  paletteOpen,
+  onOpenPalette,
+  activeSection,
+}: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>("");
   const lastY = useRef(0);
   const focusWithin = useRef(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const firstDrawerLinkRef = useRef<HTMLAnchorElement>(null);
-  const { pathname } = useLocation();
 
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
       setScrolled(y > 24);
-      if (menuOpen || focusWithin.current || y < 120) setHidden(false);
-      else if (y > lastY.current + 8) setHidden(true);
-      else if (y < lastY.current - 8) setHidden(false);
+      if (menuOpen || paletteOpen || focusWithin.current || y < 120) {
+        setHidden(false);
+      } else if (y > lastY.current + 8) {
+        setHidden(true);
+      } else if (y < lastY.current - 8) {
+        setHidden(false);
+      }
       lastY.current = y;
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [menuOpen]);
-
-  useEffect(() => {
-    const sections = NAV_ITEMS.map((item) =>
-      document.getElementById(item.id),
-    ).filter((el): el is HTMLElement => el !== null);
-    if (sections.length === 0) return;
-
-    const resolveActive = () => {
-      const y = window.scrollY;
-      if (y < 240) {
-        setActiveSection("");
-        return;
-      }
-
-      const nearBottom =
-        window.innerHeight + y >= document.documentElement.scrollHeight - 72;
-      if (nearBottom) {
-        setActiveSection(sections[sections.length - 1].id);
-        return;
-      }
-
-      const threshold = 148;
-      let current = "";
-      for (const section of sections) {
-        if (section.getBoundingClientRect().top <= threshold) {
-          current = section.id;
-        }
-      }
-      setActiveSection(current);
-    };
-
-    resolveActive();
-
-    let observer: IntersectionObserver | null = null;
-    if ("IntersectionObserver" in window) {
-      observer = new IntersectionObserver(resolveActive, {
-        rootMargin: "-18% 0px -58% 0px",
-        threshold: [0, 0.1],
-      });
-      sections.forEach((section) => observer?.observe(section));
-    }
-
-    window.addEventListener("scroll", resolveActive, { passive: true });
-    window.addEventListener("hashchange", resolveActive);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("scroll", resolveActive);
-      window.removeEventListener("hashchange", resolveActive);
-    };
-  }, [pathname]);
+  }, [menuOpen, paletteOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -178,7 +158,7 @@ function Header({ menuOpen, setMenuOpen }: HeaderProps) {
         className="site-header"
         data-scrolled={scrolled || menuOpen}
         data-menu-open={menuOpen}
-        data-hidden={hidden && !menuOpen}
+        data-hidden={hidden && !menuOpen && !paletteOpen}
         onFocus={() => {
           focusWithin.current = true;
           setHidden(false);
@@ -189,49 +169,88 @@ function Header({ menuOpen, setMenuOpen }: HeaderProps) {
           }
         }}
       >
-        <div className="container header-inner">
-          <Brand onClick={() => closeMenu(false)} />
+        <div className="header-capsule">
+          <div className="header-inner">
+            <Brand size="md" onClick={() => closeMenu(false)} />
 
-          <nav className="desktop-nav" aria-label="Primary">
-            {NAV_ITEMS.map((item) => (
-              <a
-                key={item.id}
-                href={item.href}
-                className="nav-link"
-                aria-current={activeSection === item.id ? "location" : undefined}
+            <nav className="desktop-nav" aria-label="Primary">
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    className="nav-link"
+                    aria-current={isActive ? "location" : undefined}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-active-pill"
+                        className="nav-active-pill"
+                        aria-hidden="true"
+                        transition={{
+                          type: "spring",
+                          bounce: 0,
+                          duration: 0.32,
+                        }}
+                      />
+                    )}
+                    <span className="nav-link-label">{item.label}</span>
+                  </a>
+                );
+              })}
+            </nav>
+
+            <div className="header-actions">
+              <button
+                type="button"
+                className="cmd-trigger"
+                aria-label="Quick jump (Command K)"
+                onClick={() => onOpenPalette(false)}
               >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+                <Search size={14} aria-hidden="true" />
+                <span className="cmd-trigger-text">Quick jump</span>
+                <kbd className="cmd-trigger-kbd">⌘K</kbd>
+              </button>
 
-          <div className="header-actions">
-            <a
-              href={WHATSAPP_LINKS.general}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary btn-sm header-cta"
-            >
-              <WhatsAppIcon size={16} />
-              <span className="header-cta-label">
-                WhatsApp<span className="header-cta-extra"> us</span>
-              </span>
-            </a>
-            <button
-              ref={toggleRef}
-              type="button"
-              className="menu-toggle"
-              aria-label={menuOpen ? "Close menu" : "Open menu"}
-              aria-expanded={menuOpen}
-              aria-controls="mobile-menu"
-              onClick={() => setMenuOpen((open) => !open)}
-            >
-              {menuOpen ? (
-                <X size={20} aria-hidden="true" />
-              ) : (
-                <Menu size={20} aria-hidden="true" />
-              )}
-            </button>
+              <a
+                href={WHATSAPP_LINKS.general}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary btn-sm header-cta"
+              >
+                <WhatsAppIcon size={16} />
+                <span>WhatsApp us</span>
+              </a>
+
+              <button
+                type="button"
+                className="mobile-icon-btn mobile-search-btn"
+                aria-label="Quick search"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenPalette(false);
+                }}
+              >
+                <Search size={19} aria-hidden="true" />
+              </button>
+
+              <button
+                ref={toggleRef}
+                type="button"
+                className="mobile-icon-btn menu-toggle"
+                aria-label={menuOpen ? "Close menu" : "Open menu"}
+                aria-expanded={menuOpen}
+                aria-controls="mobile-menu"
+                onClick={() => setMenuOpen((open) => !open)}
+              >
+                {menuOpen ? (
+                  <X size={20} aria-hidden="true" />
+                ) : (
+                  <Menu size={20} aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -276,6 +295,17 @@ function Header({ menuOpen, setMenuOpen }: HeaderProps) {
           </div>
 
           <div className="mobile-drawer-footer">
+            <button
+              type="button"
+              className="btn btn-subtle mobile-drawer-search"
+              onClick={() => {
+                setMenuOpen(false);
+                onOpenPalette(false);
+              }}
+            >
+              <Search size={16} aria-hidden="true" />
+              <span>Quick Search — Services &amp; Corridors</span>
+            </button>
             <a
               href={WHATSAPP_LINKS.general}
               target="_blank"
@@ -288,7 +318,7 @@ function Header({ menuOpen, setMenuOpen }: HeaderProps) {
             </a>
             <a
               href={CONTACT.phoneHref}
-              className="btn btn-ghost-light"
+              className="btn btn-glass"
               onClick={() => closeMenu(false)}
             >
               <Phone size={16} aria-hidden="true" />
@@ -301,8 +331,19 @@ function Header({ menuOpen, setMenuOpen }: HeaderProps) {
   );
 }
 
-/** Compact floating WhatsApp shortcut: hidden over Hero, Contact stage, Footer, or when mobile drawer is open. */
-function FloatingWhatsApp({ hiddenByMenu }: { hiddenByMenu: boolean }) {
+/**
+ * Floating action chrome:
+ * - Desktop (>980px): compact circular Solar Orange WhatsApp FAB in outer right margin.
+ * - Mobile (<=980px): Apple/X floating glass bottom bar with 4 thumb-zone actions.
+ * Both auto-hide over Hero, #contact, .site-footer, or whenever Drawer / Command Palette is open.
+ */
+function FloatingActions({
+  hiddenByOverlay,
+  activeSection,
+}: {
+  hiddenByOverlay: boolean;
+  activeSection: string;
+}) {
   const [inRange, setInRange] = useState(false);
   const { pathname } = useLocation();
 
@@ -327,24 +368,60 @@ function FloatingWhatsApp({ hiddenByMenu }: { hiddenByMenu: boolean }) {
     return () => observer.disconnect();
   }, [pathname]);
 
-  const visible = inRange && !hiddenByMenu;
+  const visible = inRange && !hiddenByOverlay;
 
   return (
-    <a
-      href={WHATSAPP_LINKS.general}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="floating-whatsapp"
-      aria-label="Chat with TRUCKNEX on WhatsApp"
-      data-visible={visible}
-      aria-hidden={!visible}
-      tabIndex={visible ? undefined : -1}
-    >
-      <span className="floating-whatsapp-tooltip" aria-hidden="true">
-        Chat on WhatsApp
-      </span>
-      <WhatsAppIcon size={22} />
-    </a>
+    <>
+      <a
+        href={WHATSAPP_LINKS.general}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="floating-whatsapp"
+        aria-label="Chat with TRUCKNEX on WhatsApp"
+        data-visible={visible}
+        aria-hidden={!visible}
+        tabIndex={visible ? undefined : -1}
+      >
+        <span className="floating-whatsapp-tooltip" aria-hidden="true">
+          Chat on WhatsApp
+        </span>
+        <WhatsAppIcon size={22} />
+      </a>
+
+      <nav
+        className="mobile-bottom-bar"
+        aria-label="Quick mobile actions"
+        data-visible={visible}
+        aria-hidden={!visible}
+        inert={!visible}
+      >
+        <a
+          href="#services"
+          className="mobile-bar-item"
+          data-active={activeSection === "services"}
+        >
+          <LayoutGrid size={16} aria-hidden="true" />
+          <span>Services</span>
+        </a>
+        <a href="#progress" className="mobile-bar-item">
+          <RouteIcon size={16} aria-hidden="true" />
+          <span>Routes</span>
+        </a>
+        <a href="#contact" className="mobile-bar-item">
+          <Send size={15} aria-hidden="true" />
+          <span>Enquire</span>
+        </a>
+        <a
+          href={WHATSAPP_LINKS.general}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mobile-bar-whatsapp"
+        >
+          <WhatsAppIcon size={16} />
+          <span>WhatsApp</span>
+        </a>
+      </nav>
+    </>
   );
 }
 
@@ -352,11 +429,11 @@ function Footer() {
   const year = new Date().getFullYear();
 
   return (
-    <footer className="site-footer surface-obsidian">
+    <footer className="site-footer">
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <Brand />
+            <Brand size="lg" />
             <div className="footer-meta">
               <p className="footer-company">{CONTACT.companyName}</p>
               <p className="footer-positioning">{CONTACT.positioning}.</p>
@@ -433,24 +510,127 @@ function Footer() {
 
 export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteViaKeyboard, setPaletteViaKeyboard] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>("");
+  const { pathname } = useLocation();
+
+  const openPalette = useCallback((viaKeyboard: boolean) => {
+    setMenuOpen(false);
+    setPaletteViaKeyboard(viaKeyboard);
+    setPaletteOpen(true);
+  }, []);
+
+  const closePalette = useCallback(() => {
+    setPaletteOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setMenuOpen(false);
+        setPaletteViaKeyboard(true);
+        setPaletteOpen((open) => !open);
+      }
+    };
+
+    const onOpenEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ viaKeyboard?: boolean }>).detail;
+      openPalette(Boolean(detail?.viaKeyboard));
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("trucknex:open-command-palette", onOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("trucknex:open-command-palette", onOpenEvent);
+    };
+  }, [openPalette]);
+
+  useEffect(() => {
+    const sections = NAV_ITEMS.map((item) =>
+      document.getElementById(item.id),
+    ).filter((el): el is HTMLElement => el !== null);
+    if (sections.length === 0) return;
+
+    const resolveActive = () => {
+      const y = window.scrollY;
+      if (y < 240) {
+        setActiveSection("");
+        return;
+      }
+
+      const nearBottom =
+        window.innerHeight + y >= document.documentElement.scrollHeight - 72;
+      if (nearBottom) {
+        setActiveSection(sections[sections.length - 1].id);
+        return;
+      }
+
+      const threshold = 152;
+      let current = "";
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= threshold) {
+          current = section.id;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    resolveActive();
+
+    let observer: IntersectionObserver | null = null;
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(resolveActive, {
+        rootMargin: "-18% 0px -58% 0px",
+        threshold: [0, 0.1],
+      });
+      sections.forEach((section) => observer?.observe(section));
+    }
+
+    window.addEventListener("scroll", resolveActive, { passive: true });
+    window.addEventListener("hashchange", resolveActive);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", resolveActive);
+      window.removeEventListener("hashchange", resolveActive);
+    };
+  }, [pathname]);
 
   return (
-    <div id="top">
-      <a className="skip-link" href="#main-content">
-        Skip to content
-      </a>
-      <Header menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/about" element={<Navigate to="/#about" replace />} />
-        <Route path="/solutions" element={<Navigate to="/#services" replace />} />
-        <Route path="/network" element={<Navigate to="/#progress" replace />} />
-        <Route path="/contact" element={<Navigate to="/#contact" replace />} />
-        <Route path="/track" element={<Navigate to="/#gps-tracking" replace />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <Footer />
-      <FloatingWhatsApp hiddenByMenu={menuOpen} />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div id="top">
+        <a className="skip-link" href="#main-content">
+          Skip to content
+        </a>
+        <Header
+          menuOpen={menuOpen}
+          setMenuOpen={setMenuOpen}
+          paletteOpen={paletteOpen}
+          onOpenPalette={openPalette}
+          activeSection={activeSection}
+        />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/about" element={<Navigate to="/#about" replace />} />
+          <Route path="/solutions" element={<Navigate to="/#services" replace />} />
+          <Route path="/network" element={<Navigate to="/#progress" replace />} />
+          <Route path="/contact" element={<Navigate to="/#contact" replace />} />
+          <Route path="/track" element={<Navigate to="/#gps-tracking" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        <Footer />
+        <FloatingActions
+          hiddenByOverlay={menuOpen || paletteOpen}
+          activeSection={activeSection}
+        />
+        <CommandPalette
+          open={paletteOpen}
+          viaKeyboard={paletteViaKeyboard}
+          onClose={closePalette}
+        />
+      </div>
+    </MotionConfig>
   );
 }

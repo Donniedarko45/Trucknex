@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { motion } from "motion/react";
 import {
   CORRIDORS,
   HIGHWAYS,
@@ -33,6 +34,8 @@ const ROUTE_OPTIONS: readonly RouteOption[] = [
   })),
 ];
 
+const VALID_ROUTE_IDS = new Set(ROUTE_OPTIONS.map((option) => option.id));
+
 function pillRectFor(hub: Hub) {
   const anchorX = hub.x + hub.dx;
   const x =
@@ -58,7 +61,7 @@ export default function IndiaMap() {
     prefersReducedMotion(),
   );
   const [selectedId, setSelectedId] = useState<string>("all");
-  const [keyboardSwitch, setKeyboardSwitch] = useState(false);
+  const [viaKeyboard, setViaKeyboard] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
@@ -67,6 +70,22 @@ export default function IndiaMap() {
     sync();
     media.addEventListener("change", sync);
     return () => media.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const onSelectCorridor = (event: Event) => {
+      const customEvent = event as CustomEvent<string>;
+      const corridorId = customEvent.detail;
+      if (typeof corridorId === "string" && VALID_ROUTE_IDS.has(corridorId)) {
+        setViaKeyboard(true);
+        setSelectedId(corridorId);
+      }
+    };
+
+    window.addEventListener("trucknex:select-corridor", onSelectCorridor);
+    return () => {
+      window.removeEventListener("trucknex:select-corridor", onSelectCorridor);
+    };
   }, []);
 
   const activeOption =
@@ -102,7 +121,7 @@ export default function IndiaMap() {
     }
 
     event.preventDefault();
-    setKeyboardSwitch(true);
+    setViaKeyboard(true);
     setSelectedId(ROUTE_OPTIONS[nextIndex].id);
     tabRefs.current[nextIndex]?.focus();
   };
@@ -116,15 +135,30 @@ export default function IndiaMap() {
       )
     : 8;
 
+  const pillTransition =
+    viaKeyboard || reducedMotion
+      ? { duration: 0 }
+      : { type: "spring" as const, bounce: 0, duration: 0.3 };
+
   return (
     <figure
       ref={ref}
-      className="india-console"
+      className="india-console specular-card"
       data-drawn={drawn}
       data-mode={selectedCorridor ? "corridor" : "all"}
-      data-instant={keyboardSwitch ? "true" : undefined}
+      data-instant={viaKeyboard ? "true" : undefined}
     >
       <div className="india-console-head">
+        <div className="india-console-status">
+          <span className="india-status-meta">
+            <span className="india-status-dot" aria-hidden="true" />
+            <span>India Freight Network</span>
+          </span>
+          <span className="india-status-badge">
+            {selectedCorridor ? selectedCorridor.highway : "GQ + NH44"}
+          </span>
+        </div>
+
         <div
           className="india-tabs"
           role="tablist"
@@ -146,15 +180,25 @@ export default function IndiaMap() {
                 aria-controls="india-map-panel"
                 tabIndex={isSelected ? 0 : -1}
                 onClick={() => {
-                  setKeyboardSwitch(false);
+                  setViaKeyboard(false);
                   setSelectedId(option.id);
                 }}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
               >
-                <span className="india-tab-label">{option.label}</span>
-                {option.highway && (
-                  <span className="india-tab-code">{option.highway}</span>
+                {isSelected && (
+                  <motion.span
+                    layoutId="corridor-active-pill"
+                    className="india-tab-pill"
+                    transition={pillTransition}
+                    aria-hidden="true"
+                  />
                 )}
+                <span className="india-tab-content">
+                  <span className="india-tab-label">{option.label}</span>
+                  {option.highway && (
+                    <span className="india-tab-code">{option.highway}</span>
+                  )}
+                </span>
               </button>
             );
           })}
@@ -198,7 +242,7 @@ export default function IndiaMap() {
               width="140%"
               height="140%"
             >
-              <feGaussianBlur stdDeviation="2.6" result="blur" />
+              <feGaussianBlur stdDeviation="2.8" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -248,9 +292,9 @@ export default function IndiaMap() {
           )}
 
           {showMotion && !selectedCorridor && (
-            <g className="india-traffic" aria-hidden="true">
+            <g className="india-traffic india-traffic-all" aria-hidden="true">
               {HIGHWAYS.map((d, index) => (
-                <circle key={d} r="2.8">
+                <circle key={d} r="2.7">
                   <animateMotion
                     dur={`${RUN_SECONDS[index]}s`}
                     begin={`${0.6 + index * 0.35}s`}
@@ -268,7 +312,7 @@ export default function IndiaMap() {
 
           {showMotion && selectedCorridor && (
             <g className="india-traffic india-traffic-focus" aria-hidden="true">
-              <circle key={selectedCorridor.id} r="3.4">
+              <circle key={selectedCorridor.id} r="3.5">
                 <animateMotion
                   dur={`${corridorDurationSec}s`}
                   begin="0.1s"
@@ -301,7 +345,7 @@ export default function IndiaMap() {
                   style={
                     reducedMotion
                       ? undefined
-                      : { transitionDelay: `${280 + index * 45}ms` }
+                      : { transitionDelay: `${260 + index * 45}ms` }
                   }
                 >
                   {hub.leader && (

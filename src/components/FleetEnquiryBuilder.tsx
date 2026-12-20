@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Copy, RotateCcw } from "lucide-react";
 import { ServiceIcon, WhatsAppIcon } from "./Icons";
 import {
   buildWhatsAppUrl,
@@ -29,7 +29,9 @@ function buildFleetMessage(
     return "Hello TRUCKNEX team, I would like to know more about your trucking services.";
   }
 
-  const fleetPart = fleetSize ? `I operate a fleet of ${fleetSize} trucks and ` : "";
+  const fleetPart = fleetSize
+    ? `I operate a fleet of ${fleetSize} trucks and `
+    : "";
   const servicePart =
     selectedTitles.length > 0
       ? `would like to enquire about ${formatList(selectedTitles)}.`
@@ -41,6 +43,16 @@ function buildFleetMessage(
 export default function FleetEnquiryBuilder() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [fleetSize, setFleetSize] = useState<FleetSize | null>(null);
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const toggleService = (id: string) => {
     setSelectedIds((prev) =>
@@ -55,6 +67,34 @@ export default function FleetEnquiryBuilder() {
   const hasSelection = selectedIds.length > 0 || fleetSize !== null;
   const message = buildFleetMessage(selectedIds, fleetSize);
   const whatsappUrl = buildWhatsAppUrl(message);
+
+  const handleCopy = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(message);
+      } else {
+        const helper = document.createElement("textarea");
+        helper.value = message;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        document.execCommand("copy");
+        document.body.removeChild(helper);
+      }
+      setCopied(true);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   return (
     <div className="enquiry-builder">
@@ -135,7 +175,32 @@ export default function FleetEnquiryBuilder() {
       </div>
 
       <div className="builder-preview" aria-live="polite">
-        <span className="builder-preview-label">WhatsApp message preview</span>
+        <div className="builder-preview-head">
+          <span className="builder-preview-label">
+            WhatsApp message preview
+          </span>
+          <button
+            type="button"
+            className="builder-copy"
+            data-copied={copied ? "true" : undefined}
+            aria-label={
+              copied ? "Message copied to clipboard" : "Copy enquiry message"
+            }
+            onClick={handleCopy}
+          >
+            {copied ? (
+              <>
+                <Check size={13} strokeWidth={2.5} aria-hidden="true" />
+                <span>Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={13} aria-hidden="true" />
+                <span>Copy</span>
+              </>
+            )}
+          </button>
+        </div>
         <p className="builder-preview-text">{message}</p>
       </div>
 
@@ -146,7 +211,7 @@ export default function FleetEnquiryBuilder() {
         className="btn btn-primary btn-lg builder-submit"
       >
         <WhatsAppIcon size={18} />
-        <span>Send Fleet Enquiry on WhatsApp</span>
+        <span>Send Enquiry on WhatsApp</span>
         <ArrowRight size={18} aria-hidden="true" />
       </a>
     </div>

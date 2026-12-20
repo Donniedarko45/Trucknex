@@ -1,40 +1,57 @@
 /* =========================================================================
-   TRUCKNEX — Design System Tokens & Base Layer
-   Obsidian, warm stone, crisp white, and Signal Amber.
-   All text pairs verified >= 5.3:1 WCAG AA+.
+   TRUCKNEX — Phase 2 Unified Atmospheric Dark Design System
+   Linear × Apple Pro × X Obsidian Canvas anchored to official TruckNex logo.
+   All text pairs verified >= 5.63:1 WCAG AA+.
    ========================================================================= */
 :root {
-  /* Surfaces */
-  --obsidian: #0b0d11;
-  --obsidian-2: #13161c;
-  --obsidian-3: #1b1f28;
-  --stone: #f6f5f1;
-  --stone-2: #eceae3;
-  --white: #ffffff;
+  /* Layered Obsidian Surfaces */
+  --bg-void: #05070b;
+  --bg-surface: #0a0e17;
+  --bg-card: #0d121d;
+  --bg-card-elevated: #141b2b;
+  --bg-glass: rgba(10, 14, 23, 0.76);
+  --bg-glass-strong: rgba(10, 14, 23, 0.9);
 
-  /* Text on light (#FFFFFF / #F6F5F1) */
-  --text: #0b0d11;
-  --text-2: #3f4450;
-  --text-3: #595f6e;
-  --line: rgba(11, 13, 17, 0.09);
-  --line-strong: rgba(11, 13, 17, 0.16);
+  /* Specular Hairlines & Depth */
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --shadow-card: var(--specular-top), 0 20px 48px -24px rgba(0, 0, 0, 0.78);
+  --shadow-float: inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 60px -16px rgba(0, 0, 0, 0.85);
 
-  /* Text on dark (#0B0D11 / #13161C / #1B1F28) */
-  --on-dark: #f6f5f1;
-  --on-dark-2: #c5c9d3;
-  --on-dark-3: #969ca9;
-  --line-dark: rgba(246, 245, 241, 0.1);
-  --line-dark-strong: rgba(246, 245, 241, 0.22);
+  /* Typography Ink on Dark */
+  --text-1: #f4f7fc;
+  --text-2: #b4c0d4;
+  --text-3: #8896ae;
 
-  /* Signal Amber */
-  --amber: #f59e0b;
-  --amber-hover: #fbbf24;
-  --amber-ink: #92400e;
-  --amber-tint: #fef3c7;
-  --amber-tint-border: rgba(146, 64, 14, 0.22);
-  --brand-accent: var(--amber);
+  /* Official Logo Dual Accents */
+  --brand-cobalt: #013dae;
+  --brand-royal: #0179e6;
+  --brand-cyan: #01bafb;
+  --brand-cyan-ui: #38bdf8;
+  --cyan-tint: rgba(1, 186, 251, 0.12);
+  --cyan-border: rgba(56, 189, 248, 0.28);
 
-  /* Typography */
+  --brand-crimson: #fb3d02;
+  --brand-orange: #fa6302;
+  --brand-solar: #ff9526;
+  --brand-gold: #fda504;
+  --orange-tint: rgba(250, 99, 2, 0.14);
+  --orange-border: rgba(255, 149, 38, 0.34);
+
+  /* Signature Brand Rim & Tactile CTA */
+  --brand-rim: linear-gradient(
+    90deg,
+    #01bafb 0%,
+    #0179e6 36%,
+    #fa6302 72%,
+    #fda504 100%
+  );
+  --btn-primary-bg: linear-gradient(180deg, #ffa23a 0%, #ff8a1a 100%);
+  --btn-primary-hover: linear-gradient(180deg, #ffb257 0%, #ff992b 100%);
+
+  /* Apple Optical Typography (Geist + Geist Mono, natural glyph proportions) */
   --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
     sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -43,37 +60,30 @@
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-md: 1.0625rem;
-  --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --text-lg: clamp(1.0625rem, 1rem + 0.22vw, 1.1875rem);
   --text-xl: 1.25rem;
-  --text-h2: clamp(1.875rem, 1.2rem + 2.2vw, 3rem);
-  --text-h1: clamp(2.25rem, 1.35rem + 2.25vw, 3.5rem);
+  --text-h2: clamp(1.875rem, 1.2rem + 2.15vw, 3rem);
+  --text-h1: clamp(2.35rem, 1.4rem + 2.4vw, 3.625rem);
   --text-stat: clamp(2.25rem, 1.65rem + 2vw, 3.25rem);
 
-  /* Layout & Elevation */
+  /* Layout & Radii */
   --gutter: clamp(20px, 4vw, 40px);
   --container: 1240px;
-  --section-y: clamp(72px, 8vw, 120px);
+  --section-y: clamp(76px, 8.5vw, 128px);
   --header-h: 72px;
-
   --r-sm: 10px;
   --r-md: 16px;
   --r-lg: 22px;
   --r-pill: 999px;
-
-  --shadow-card: 0 1px 2px rgba(11, 13, 17, 0.04),
-    0 8px 24px -16px rgba(11, 13, 17, 0.14);
-  --shadow-card-hover: 0 2px 6px rgba(11, 13, 17, 0.06),
-    0 16px 34px -16px rgba(11, 13, 17, 0.2);
-  --shadow-dark-panel: 0 20px 56px -24px rgba(0, 0, 0, 0.65);
 
   /* Motion (emil-design-eng / animate exact curves) */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --focus: var(--text);
+  --focus: var(--brand-cyan-ui);
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 /* ---------------------------------------------------------------- base -- */
@@ -85,12 +95,13 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: calc(var(--header-h) + 20px);
+  scroll-padding-top: calc(var(--header-h) + 24px);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
 
-html.menu-open {
+html.menu-open,
+html.palette-open {
   overflow: hidden;
 }
 
@@ -100,13 +111,19 @@ body {
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: 1.6;
-  color: var(--text);
-  background: var(--obsidian);
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+  background: var(--bg-void);
   overflow-x: clip;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgba(1, 186, 251, 0.28);
+  color: var(--text-1);
 }
 
 h1,
@@ -167,7 +184,8 @@ select {
 a,
 button,
 [role="button"],
-[role="tab"] {
+[role="tab"],
+[role="option"] {
   touch-action: manipulation;
 }
 
@@ -197,20 +215,20 @@ main:focus {
   position: fixed;
   top: calc(12px + env(safe-area-inset-top, 0px));
   left: 12px;
-  z-index: 120;
+  z-index: 160;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   padding: 0 18px;
   border-radius: var(--r-pill);
-  background: var(--amber);
-  color: var(--obsidian);
+  background: var(--btn-primary-bg);
+  color: var(--bg-void);
   font-size: var(--text-sm);
   font-weight: 600;
   text-decoration: none;
   transform: translateY(-180%);
   transition: transform 160ms var(--ease-out);
-  --focus: var(--on-dark);
+  --focus: var(--text-1);
 }
 
 .skip-link:focus-visible {
@@ -234,40 +252,38 @@ main:focus {
   padding-block: clamp(56px, 6.5vw, 96px);
 }
 
-.surface-stone {
-  background: var(--stone);
-  color: var(--text);
-  --focus: var(--text);
-  --brand-accent: var(--amber-ink);
+.surface-void {
+  background: var(--bg-void);
+  color: var(--text-1);
 }
 
-.surface-white {
-  background: var(--white);
-  color: var(--text);
-  --focus: var(--text);
-  --brand-accent: var(--amber-ink);
+.surface-band {
+  background: var(--bg-surface);
+  color: var(--text-1);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.surface-obsidian {
-  background: var(--obsidian);
-  color: var(--on-dark);
-  --focus: var(--amber);
-  --brand-accent: var(--amber);
+.specular-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-card);
 }
 
 /* ---------------------------------------------------------- typography -- */
 h1 {
   font-size: var(--text-h1);
   font-weight: 700;
-  line-height: 1.04;
-  letter-spacing: -0.035em;
+  line-height: 1.03;
+  letter-spacing: -0.04em;
 }
 
 h2 {
   font-size: var(--text-h2);
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
 }
 
 h3 {
@@ -293,10 +309,6 @@ h4 {
   color: var(--text-3);
 }
 
-.surface-obsidian .muted {
-  color: var(--on-dark-3);
-}
-
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -308,11 +320,11 @@ h4 {
   line-height: 1.4;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--amber-ink);
+  color: var(--brand-cyan-ui);
 }
 
-.surface-obsidian .eyebrow {
-  color: var(--amber);
+.eyebrow-solar {
+  color: var(--brand-solar);
 }
 
 .section-head {
@@ -328,10 +340,6 @@ h4 {
   font-size: var(--text-lg);
   line-height: 1.58;
   color: var(--text-2);
-}
-
-.surface-obsidian .section-lead {
-  color: var(--on-dark-2);
 }
 
 /* ------------------------------------------------------------- buttons -- */
@@ -385,66 +393,47 @@ h4 {
 }
 
 .btn-primary {
-  background: var(--amber);
-  color: var(--obsidian);
+  background: var(--btn-primary-bg);
+  color: var(--bg-void);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 10px 26px -12px rgba(250, 99, 2, 0.56);
 }
 
+.btn-glass,
 .btn-ghost-light {
-  border-color: var(--line-dark-strong);
-  background: rgba(246, 245, 241, 0.05);
-  color: var(--on-dark);
-}
-
-.btn-dark {
-  background: var(--obsidian);
-  color: var(--on-dark);
-}
-
-.btn-outline-dark {
-  border-color: var(--line-strong);
-  background: transparent;
-  color: var(--text);
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-1);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: var(--specular-top);
 }
 
 .btn-subtle {
-  border-color: var(--line);
-  background: var(--stone);
-  color: var(--text);
-}
-
-.surface-obsidian .btn-subtle {
-  border-color: var(--line-dark);
-  background: var(--obsidian-2);
-  color: var(--on-dark);
+  border-color: var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-1);
+  box-shadow: var(--specular-top);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover {
-    background: var(--amber-hover);
+    background: var(--btn-primary-hover);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 14px 30px -10px rgba(255, 149, 38, 0.65);
   }
 
+  .btn-glass:hover,
   .btn-ghost-light:hover {
-    border-color: rgba(246, 245, 241, 0.44);
-    background: rgba(246, 245, 241, 0.12);
-  }
-
-  .btn-dark:hover {
-    background: var(--obsidian-3);
-  }
-
-  .btn-outline-dark:hover {
-    border-color: rgba(11, 13, 17, 0.36);
-    background: rgba(11, 13, 17, 0.05);
+    border-color: rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.1);
   }
 
   .btn-subtle:hover {
-    border-color: var(--line-strong);
-    background: var(--stone-2);
-  }
-
-  .surface-obsidian .btn-subtle:hover {
-    border-color: var(--line-dark-strong);
-    background: var(--obsidian-3);
+    border-color: var(--border-strong);
+    background: var(--bg-card-elevated);
   }
 }
 
@@ -467,6 +456,22 @@ h4 {
 
   .btn-sm {
     --btn-h: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+/* ------------------------------------------------ reduced transparency -- */
+@media (prefers-reduced-transparency: reduce) {
+  .btn-glass,
+  .btn-ghost-light {
+    background: var(--bg-card-elevated);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 

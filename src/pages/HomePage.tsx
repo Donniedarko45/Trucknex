@@ -129,7 +129,11 @@ function Hero() {
     >
       <div className="hero-media" aria-hidden="true">
         <img
-          src="/images/hero-truck-dusk.jpg"
+          src="/images/hero-truck-dusk.webp"
+          srcSet="/images/hero-truck-dusk-sm.webp 720w, /images/hero-truck-dusk.webp 1344w"
+          sizes="100vw"
+          width={1344}
+          height={756}
           alt=""
           fetchPriority="high"
           decoding="async"
@@ -200,8 +204,8 @@ function Hero() {
           >
             {TRUST_METRICS.map((metric) => (
               <div key={metric.label} className="hero-trust-item">
-                <dd className="hero-trust-value">{metric.value}</dd>
                 <dt className="hero-trust-label">{metric.label}</dt>
+                <dd className="hero-trust-value">{metric.value}</dd>
               </div>
             ))}
           </dl>
@@ -270,12 +274,12 @@ function Proof() {
                 className="proof-stat-card specular-card"
                 data-accent={index === 1 ? "cyan" : "solar"}
               >
-                <div className="proof-stat-head">
+                <dt className="proof-stat-head">
                   <span className="proof-index" aria-hidden="true">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  <dt className="proof-label">{stat.label}</dt>
-                </div>
+                  <span className="proof-label">{stat.label}</span>
+                </dt>
                 <dd className="proof-value">{stat.value}</dd>
                 <dd className="proof-detail">{stat.detail}</dd>
               </div>
@@ -439,7 +443,11 @@ function About() {
           <div className="about-photo-bezel">
             <figure className="about-photo">
               <img
-                src="/images/fleet-hub.jpg"
+                src="/images/fleet-hub.webp"
+                srcSet="/images/fleet-hub-sm.webp 676w, /images/fleet-hub.webp 1164w"
+                sizes="(max-width: 980px) 100vw, 50vw"
+                width={1164}
+                height={655}
                 alt="Commercial trucks parked in a row at a logistics hub at dusk"
                 loading="lazy"
                 decoding="async"
@@ -480,7 +488,7 @@ function About() {
           ))}
         </div>
 
-        <div
+        <section
           id="commitment"
           className="commitment-strip specular-card"
           aria-labelledby="commitment-title"
@@ -512,7 +520,7 @@ function About() {
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       </div>
     </section>
   );
@@ -527,7 +535,11 @@ function Partners() {
     >
       <div className="partner-media" aria-hidden="true">
         <img
-          src="/images/highway-network.jpg"
+          src="/images/highway-network.webp"
+          srcSet="/images/highway-network-sm.webp 720w, /images/highway-network.webp 1344w"
+          sizes="100vw"
+          width={1344}
+          height={756}
           alt=""
           loading="lazy"
           decoding="async"
@@ -553,7 +565,7 @@ function Partners() {
               Partner on WhatsApp
             </a>
             <a
-              href={`mailto:${CONTACT.email}?subject=TRUCKNEX%20Partnership%20Enquiry`}
+              href={`mailto:${CONTACT.salesEmail}?subject=TRUCKNEX%20Partnership%20Enquiry`}
               className="btn btn-glass"
             >
               <Mail size={16} aria-hidden="true" />
@@ -621,10 +633,10 @@ function ClosingCta() {
                 <a
                   href={CONTACT.phoneHref}
                   className="closing-direct-link"
-                  data-accent="solar"
+                  data-accent="cyan"
                 >
                   <span className="closing-direct-icon" aria-hidden="true">
-                    <Phone size={16} strokeWidth={2} />
+                    <Phone size={17} strokeWidth={1.9} />
                   </span>
                   <span className="closing-direct-meta">
                     <span className="closing-direct-label">Call directly</span>
@@ -634,21 +646,24 @@ function ClosingCta() {
                   </span>
                 </a>
 
-                <a
-                  href={CONTACT.emailHref}
-                  className="closing-direct-link"
-                  data-accent="cyan"
-                >
-                  <span className="closing-direct-icon" aria-hidden="true">
-                    <Mail size={16} strokeWidth={2} />
-                  </span>
-                  <span className="closing-direct-meta">
-                    <span className="closing-direct-label">Email us</span>
-                    <span className="closing-direct-value">
-                      {CONTACT.email}
+                {CONTACT.emails.map((item) => (
+                  <a
+                    key={item.address}
+                    href={item.href}
+                    className="closing-direct-link"
+                    data-accent={item.accent}
+                  >
+                    <span className="closing-direct-icon" aria-hidden="true">
+                      <Mail size={17} strokeWidth={1.9} />
                     </span>
-                  </span>
-                </a>
+                    <span className="closing-direct-meta">
+                      <span className="closing-direct-label">{item.label}</span>
+                      <span className="closing-direct-value">
+                        {item.address}
+                      </span>
+                    </span>
+                  </a>
+                ))}
               </div>
             </div>
 

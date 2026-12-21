@@ -11,10 +11,10 @@ export interface BrandMarkProps {
 export function BrandMark({ size = 20, className = "" }: BrandMarkProps) {
   return (
     <img
-      src="/images/trucknex-mark.png"
+      src="/images/trucknex-mark.webp"
       alt=""
-      width={536}
-      height={309}
+      width={96}
+      height={55}
       decoding="async"
       aria-hidden="true"
       className={`brand-mark-img ${className}`.trim()}
@@ -32,10 +32,10 @@ export function Brand({ size = "md", onClick }: BrandProps) {
       onClick={onClick}
     >
       <img
-        src="/images/trucknex-logo-dark.png"
+        src="/images/trucknex-logo-dark.webp"
         alt="TruckNex"
-        width={1156}
-        height={309}
+        width={270}
+        height={72}
         decoding="async"
         className="brand-logo"
       />

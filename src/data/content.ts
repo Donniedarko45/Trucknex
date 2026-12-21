@@ -8,9 +8,35 @@ export const CONTACT = {
   phoneDisplay: "+91 93000 00946",
   phoneHref: "tel:+919300000946",
   whatsappNumber: "919300000946",
+  infoEmail: "info@trucknex.in",
+  infoEmailHref:
+    "mailto:info@trucknex.in?subject=TRUCKNEX%20General%20Enquiry",
+  salesEmail: "sales@trucknex.in",
+  salesEmailHref:
+    "mailto:sales@trucknex.in?subject=TRUCKNEX%20Sales%20Enquiry",
   email: "manish.sharmahp9@gmail.com",
   emailHref:
     "mailto:manish.sharmahp9@gmail.com?subject=TRUCKNEX%20Platform%20Enquiry",
+  emails: [
+    {
+      label: "General Enquiries",
+      address: "info@trucknex.in",
+      href: "mailto:info@trucknex.in?subject=TRUCKNEX%20General%20Enquiry",
+      accent: "solar",
+    },
+    {
+      label: "Sales Enquiries",
+      address: "sales@trucknex.in",
+      href: "mailto:sales@trucknex.in?subject=TRUCKNEX%20Sales%20Enquiry",
+      accent: "solar",
+    },
+    {
+      label: "Direct Desk",
+      address: "manish.sharmahp9@gmail.com",
+      href: "mailto:manish.sharmahp9@gmail.com?subject=TRUCKNEX%20Platform%20Enquiry",
+      accent: "cyan",
+    },
+  ],
   websiteStatus: "Coming Soon",
 } as const;
 

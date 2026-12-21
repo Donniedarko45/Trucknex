@@ -1,12 +1,61 @@
-# Motion verification
+# Motion Verification Report
+
+## Current Site Verification (2026-12-20, post-remediation build)
+
+> **Architecture change**: The `/motion-study` route, `DispatchAnimation`, and `src/motion.ts` from the October 2026 concept were removed in commit `c6578cb` (2026-12-17) when Trucknex was redesigned into a single-page dark-theme site. `scripts/verify_motion.py` and the 30 fps frame comparison against `reference/source.mp4` therefore no longer target any live route; their October 2026 results are preserved in the [historical archive](#historical-archive--dispatch-study-2026-10-10-commit-09a4b1d) below.
+
+### Active motion surfaces
+
+All Motion (`motion/react`) primitives are wrapped in `<MotionConfig reducedMotion="user">` in `src/App.tsx`:
+
+- **Hero entrance stagger** (`src/pages/HomePage.tsx`, `src/styles/sections.css`): `@keyframes hero-reveal` (280 ms, `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`), played once per session (`heroIntroPlayed`), disabled under `prefers-reduced-motion: reduce`.
+- **Shared-layout spring pills** (`motion.span` with `layoutId`):
+  - Header active-section pill (`nav-active-pill`, `src/App.tsx`): spring, `bounce: 0`, `duration: 0.32`.
+  - Service filter tab pill (`service-filter-pill`, `src/components/ServiceGrid.tsx`): spring, `bounce: 0`, `duration: 0.3` on pointer input; `duration: 0` on keyboard input.
+  - Corridor filter tab pill (`corridor-active-pill`, `src/components/IndiaMap.tsx`): spring, `bounce: 0`, `duration: 0.3` on pointer input; `duration: 0` on keyboard input or reduced motion.
+- **India Freight Network map** (`src/components/IndiaMap.tsx`, `src/data/networkData.ts`): `useInView(0.25)` one-shot draw-in plus SVG `<animateMotion>` traffic pulses — 6 staggered loops (`[11, 12, 7, 15, 13, 14]` s) in `All Routes`, or 1 corridor pulse scaled by distance (`km * 1.1 / 210`, minimum `5.5 s`) when a corridor is selected. Traffic pulses do not mount under `prefers-reduced-motion: reduce`.
+- **Scroll-reactive chrome** (`src/App.tsx`): floating capsule header hides on scroll down past `120 px` (`data-hidden="true"`) and reveals on scroll up or focus; desktop WhatsApp FAB and mobile bottom bar toggle via `IntersectionObserver` on `.hero`, `#contact`, and `.site-footer`.
+
+### Controls, responsive, and reduced-motion checks
+
+Verified on 2026-12-20 against the post-remediation production build (`vite preview`, on top of `f4f5237`) in headless Chromium (`playwright-core` 1.60.0):
+
+- **PASS** — Header hides on scroll down (`data-hidden="true"`) and returns on scroll up (`data-hidden="false"`).
+- **PASS** — Desktop WhatsApp FAB (`1440 px`) and mobile bottom bar (`390 px`, `bottom: 12 px`, height `58 px`) show mid-page and hide over `.hero`, `#contact`, and `.site-footer` so `.builder-submit` is never covered.
+- **PASS** — Service filter tabs switch cleanly via `ArrowRight` / `Home` / `End` (8 cards in `All Services`, 4 in `Cut Running Costs`); `View specs` toggles `aria-expanded` and reveals telemetry rows.
+- **PASS** — Corridor tabs switch cleanly via `ArrowRight` (`All Routes` → `Delhi ⇄ Mumbai`, `NH48`), updating `<figcaption>` telemetry, SVG `<title>`, highlighted endpoint hubs, and traffic pulses (`6` → `1` dot).
+- **PASS** — Command Palette (`Ctrl+K` / button) opens with frosted backdrop only while open (`data-open="true"`), keeps Tab traversal to input and close controls, filters 24 items, scrolls/highlights/focuses `#gps-tracking` (`data-targeted="true"`), and restores focus on `Escape`.
+- **PASS** — Programmatic fragment scrolling for all legacy route redirects (`/about`, `/solutions`, `/network`, `/contact`, `/track`) and direct `/#<id>` loads lands cleanly below the header (`top: 96 px` for sections, `196 px` for `#gps-tracking`).
+- **PASS** — Responsive layout: `0 px` horizontal overflow at `360`, `390`, `768`, and `1440 px`; `0` touch targets `< 44 px` height on `360`, `390`, and `768 px`.
+- **PASS** — Reduced motion (`390 px`, `prefers-reduced-motion: reduce`): hero `.reveal` starts at `opacity: 1` with `0` running CSS animations and `scroll-behavior: auto`; India map renders statically (`data-drawn="true"`, `0` moving traffic dots); `.site-header` stays fixed (`transform: none`) on scroll.
+
+### Browser performance and scroll rAF pacing
+
+Measured in headless Chromium on Linux at `1440×900` against the production preview build, before and after replacing per-frame `backdrop-filter` blurs on scrolling surfaces with high-opacity dark glass surfaces (keeping modal blurs scoped to `[data-open="true"]`):
+
+| Measurement | Baseline (`f4f5237`) | Post-remediation |
+| --- | --- | --- |
+| Dual-direction smooth scroll (4 s) | 224 samples; median 16.7 ms; p95 33.3 ms; max 33.4 ms; **15 > 25 ms** | 239 samples; median **16.7 ms**; p95 **16.8 ms**; max **16.8 ms**; **0 > 25 ms** |
+| Full-page smooth scroll (3 runs, 2.5 s each) | `3/147`, `2/147`, `3/146` frames > 25 ms | **`0/150`, `0/149`, `0/149`** frames > 25 ms |
+| Same test with `.india-traffic` hidden | `3/147`, `3/146`, `4/145` (SVG motion was not the cause) | `0/150`, `0/149`, `0/149` |
+| Load-time main-thread long tasks (`1440 px`) | `[66, 127, 179]` ms | `[76, 152]` ms |
+| Load-time main-thread long tasks (`768 / 390 / 360 px`) | `[55, 90]` / `[63, 98]` / `[52, 79]` ms | `[57, 79]` / `[56, 75]` / `[54, 79]` ms |
+
+- **Limits**: Headless Chromium on this machine measures rAF scheduling and main-thread long tasks, not physical iOS/Android GPU compositing. Full UI, accessibility, and asset findings are in [UI_AUDIT.md](UI_AUDIT.md).
+
+---
+
+## Historical Archive — Dispatch Study (2026-10-10, commit `09a4b1d`)
+
+The records below document the removed `/motion-study` SVG dispatch animation (`src/motion.ts`) and are retained as the index for the archived comparison images (`pair_*.png`, `live_*.png`, `responsive_*.png`, `reduced_motion.png`) and [metrics.json](metrics.json).
 
 Reference: independent 30 fps browser recording of the public upstream HTML/CSS. `reference/capture.json` records provenance. The published GIF is separately retained; it is not falsely presented as the 30 fps primary capture.
 
-## Matching timestamps and geometry
+### Matching timestamps and geometry
 
-Each pair is captured from `/motion-study?capture=1&time=MS` at 880 × 440, device scale 1. Reference time is `(frame − 1) × 1000 / 30` ms. The capture route freezes the shared live animation clock.
+Each pair was captured from `/motion-study?capture=1&time=MS` at 880 × 440, device scale 1. Reference time is `(frame − 1) × 1000 / 30` ms. The capture route froze the shared live animation clock.
 
-The verifier uses existing independently captured PNG frames. If those reproducible files are absent, it extracts them from `reference/source.mp4` with FFmpeg; H.264/YUV conversion may create tiny colour/raster differences. The origin of every used frame is recorded in `metrics.json`.
+The verifier used existing independently captured PNG frames (falling back to FFmpeg extraction from `reference/source.mp4`). The origin of every used frame is recorded in [metrics.json](metrics.json).
 
 | Frame | Time ms | Reference trailer x (CSS) | Live trailer x | Source error px | Painted edge error px | Pair |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -25,51 +74,10 @@ The verifier uses existing independently captured PNG frames. If those reproduci
 | 255 | 8466.67 | 679.884 | 679.883 | -0.001 | occluded/offscreen | [pair](pair_0255.png) |
 | 262 | 8700.00 | 680.000 | 680.000 | 0.000 | occluded/offscreen | [pair](pair_0262.png) |
 
-Maximum continuous trailer anchor difference: **0.0480 px** against the verified upstream CSS timeline. Maximum visible painted-edge difference: **3.000 px**. The painted reference is rasterized, so an edge can fall on the next whole pixel. Occluded/outside anchors are explicitly excluded from paint measurements, but continuous DOM/source geometry is still measured.
+Maximum continuous trailer anchor difference: **0.0480 px** against the verified upstream CSS timeline. Maximum visible painted-edge difference: **3.000 px**. Across the 14 poses, maximum parcel-anchor difference was `0.0139 px`, maximum door-hinge difference was `0.0480 px`, maximum door-angle difference was `0.0254°`, maximum opacity difference was `0.00007`, and normalized check reveal progress differed by at most `0.00021`.
 
-The exact-time clock removes screenshot scheduling uncertainty; shared segment boundaries use the reference times. This establishes geometric timing against the independently captured source timeline, rather than guessing subframe timing from the lower-frequency published GIF. It does not claim the original GIF has more sampling precision than it does.
+### Archived visual corrections and controls (2026-10-10)
 
-Across the 14 poses, maximum parcel-anchor difference is 0.0139 px; maximum door-hinge difference is 0.0480 px; maximum door-angle difference is 0.0254°. Maximum opacity difference is 0.00007. Normalized check reveal progress differs by at most 0.00021 from the source timing curve.
-
-## Visual comparison and correction
-
-The first capture pass showed the truck and parcel aligned, but both loading doors were missing. Motion's SVG renderer had written a 50% transform origin, placing the hinges outside the clipping region. The element origin was made explicitly (0,0), then all 14 reference pairs were captured again and hinge/angle checks added. The paused dev-panel readout was also synchronized to the shared clock; playback rates are measured within the browser to exclude test-driver command delays. An extra completion frame exposed a round-cap dot from a zero-length check path before its start time; the check is now hidden until its reveal begins, and all final pairs were recaptured.
-
-A later visual pass of frames 151, 181 and 211 showed our headlight beams were about a quarter of the reference length (8 vs ~33 scene units) and did not flare, which the anchor metrics cannot see. The beam was redrawn to the measured footprint (`MOTION.beam`: 33 units long, 5.6 units at the lamp, flaring outward to ~23 units, faint hard-edged tail) and the pairs were recaptured.
-
-## Controls and responsive checks
-
-- PASS — Scrub applies exact static pose. x=351.000
-- PASS — Pause holds pose. 
-- PASS — Timeline End reaches exact final endpoint. time=11000 ms; completion opacity=1.000
-- PASS — Timeline Home reaches exact initial endpoint. time=0 ms; initial label opacity=1.000
-- PASS — Playback speed 0.25×. advanced 125.0 ms in 500.4 ms browser time; drift 0.1 ms (1 ms range step; quantization ±0.5 ms)
-- PASS — Playback speed 0.5×. advanced 251.0 ms in 500.4 ms browser time; drift 0.8 ms (1 ms range step; quantization ±0.5 ms)
-- PASS — Playback speed 1×. advanced 500.0 ms in 500.3 ms browser time; drift 0.3 ms (1 ms range step; quantization ±0.5 ms)
-- PASS — Restart returns to initial phase. time=50 ms
-- PASS — Play advances shared clock. 
-- PASS — Homepage illustrative sequence auto-plays when visible. Visible data-playing=true
-- PASS — Homepage playback suspends offscreen. IntersectionObserver state after scrolling to footer
-- PASS — Homepage playback resumes on return. 
-- 360 px viewport: horizontal overflow 0 px; SVG aspect ratio 2.000.
-- 390 px viewport: horizontal overflow 0 px; SVG aspect ratio 2.000.
-- 768 px viewport: horizontal overflow 0 px; SVG aspect ratio 2.000.
-- 1440 px viewport: horizontal overflow 0 px; SVG aspect ratio 2.000.
-- PASS — reduced motion starts completed; Play holds the final illustration. Measured spatial drift 0.0000 px.
-
-## Browser performance
-
-Headless Chromium observed 541 rAF intervals over 9016.3 ms. Median 16.70 ms; p95 16.70 ms; average scheduling rate 60.00 Hz; 0 intervals exceeded 25 ms. Main-thread long tasks: 0.
-
-Headless Chromium on this machine; rAF scheduling and main-thread long tasks, not a physical-device GPU benchmark.
-
-## Deliberate differences and remaining limits
-
-- Warm-neutral background, ink pill, signal-orange cab, original Trucknex trailer/carton/check, and local Geist text replace the reference's original palette, text and artwork. Pixel-level colour/glyph differences are intentional.
-- Headlight beams are our own vector cones rather than the source's perspective CSS surface. Length, flare and fade were matched to frame 181; gradient falloff differs slightly in the faint tail.
-- The original check uses a fixed 16-pixel dash offset; our original check path uses normalized path length. Both follow the same 300 ms easing and trigger, with a slightly different initial stroke reveal because the paths differ.
-- The app holds completion and offers explicit controls; the upstream JavaScript's later class reset is excluded from the captured primary sequence and documented in the spec.
-- Mobile adaptation preserves the SVG aspect ratio. There is no original mobile recording to compare against.
-- No physical iOS/Android/GPU profiling was performed. Browser rAF scheduling is evidence for this environment, not a universal 60 fps guarantee.
-
-Full values, parcel anchors, opacity samples and control/performance measurements are in [metrics.json](metrics.json).
+- Corrected SVG door transform origin from 50% to `(0, 0)`, hid the zero-length check round-cap dot before its start time, and redrew headlight beams to the frame-181 footprint (`MOTION.beam`: 33 units long, 5.6 units at lamp, flaring to ~23 units).
+- Archived studio controls passed scrub (`x=351.000`), pause, End (`11000 ms`, completion opacity `1.000`), Home (`0 ms`), playback speeds `0.25×` / `0.5×` / `1×`, restart, offscreen IntersectionObserver suspend/resume, responsive aspect ratio `2.000` at 360 / 390 / 768 / 1440 px (`0 px` overflow), and reduced-motion static completion (`0.0000 px` spatial drift).
+- Archived rAF run (headless Chromium): 541 intervals over `9016.3 ms`, median `16.70 ms`, p95 `16.70 ms`, `60.00 Hz`, `0` intervals > 25 ms, `0` main-thread long tasks. Full raw values remain in [metrics.json](metrics.json).

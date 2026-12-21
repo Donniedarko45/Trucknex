@@ -58,13 +58,17 @@ const GROUP_ORDER: readonly CommandGroup[] = [
 ];
 
 const FOCUSABLE_SELECTOR =
-  'input, button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'input:not([disabled]):not([tabindex="-1"]), button:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
 
-function scrollToSection(id: string) {
+function scrollToSection(id: string, block: ScrollLogicalPosition = "start") {
   const el = document.getElementById(id);
   if (!el) return;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block });
+  if (!el.hasAttribute("tabindex")) {
+    el.setAttribute("tabindex", "-1");
+  }
+  el.focus({ preventScroll: true });
 }
 
 function scoreMatch(query: string, title: string, haystack: string): number {
@@ -138,7 +142,9 @@ export default function CommandPalette({
         window.dispatchEvent(
           new CustomEvent("trucknex:focus-service", { detail: service.id }),
         );
-        requestAnimationFrame(() => scrollToSection(service.id));
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => scrollToSection(service.id, "center"));
+        });
       },
     }));
 
@@ -233,13 +239,41 @@ export default function CommandPalette({
         },
       },
       {
+        id: "action-email-info",
+        group: "Quick Actions",
+        title: `General Enquiries — ${CONTACT.infoEmail}`,
+        subtitle: "Platform questions, fleet onboarding & general enquiries",
+        badge: "INFO",
+        accent: "solar",
+        keywords: `email mail general enquiries contact ${CONTACT.infoEmail}`,
+        icon: <Mail size={16} aria-hidden="true" />,
+        run: () => {
+          handleClose(true);
+          window.location.href = CONTACT.infoEmailHref;
+        },
+      },
+      {
+        id: "action-email-sales",
+        group: "Quick Actions",
+        title: `Sales Enquiries — ${CONTACT.salesEmail}`,
+        subtitle: "Fleet pricing, bulk AdBlue, FASTag & partnership sales",
+        badge: "SALES",
+        accent: "solar",
+        keywords: `email mail sales enquiries business partnerships contact ${CONTACT.salesEmail}`,
+        icon: <Mail size={16} aria-hidden="true" />,
+        run: () => {
+          handleClose(true);
+          window.location.href = CONTACT.salesEmailHref;
+        },
+      },
+      {
         id: "action-email",
         group: "Quick Actions",
         title: `Email ${CONTACT.email}`,
-        subtitle: "Send platform or partnership enquiries by email",
+        subtitle: "Direct desk email enquiry",
         badge: "EMAIL",
         accent: "cyan",
-        keywords: `email mail contact ${CONTACT.email}`,
+        keywords: `email mail contact direct ${CONTACT.email}`,
         icon: <Mail size={16} aria-hidden="true" />,
         run: () => {
           handleClose(true);
@@ -280,7 +314,7 @@ export default function CommandPalette({
 
   const { flatItems, grouped } = useMemo(() => {
     const trimmed = query.trim();
-    const scored = trimmed
+    const scoredEntries = trimmed
       ? allItems
           .map((item) => ({
             item,
@@ -288,8 +322,25 @@ export default function CommandPalette({
           }))
           .filter((entry) => entry.score > 0)
           .sort((a, b) => b.score - a.score)
-          .map((entry) => entry.item)
-      : allItems;
+      : allItems.map((item) => ({ item, score: 1 }));
+
+    const orderedGroups = trimmed
+      ? [...GROUP_ORDER].sort((a, b) => {
+          const maxA = Math.max(
+            0,
+            ...scoredEntries
+              .filter((e) => e.item.group === a)
+              .map((e) => e.score),
+          );
+          const maxB = Math.max(
+            0,
+            ...scoredEntries
+              .filter((e) => e.item.group === b)
+              .map((e) => e.score),
+          );
+          return maxB - maxA;
+        })
+      : GROUP_ORDER;
 
     const groups: Array<{
       group: CommandGroup;
@@ -297,8 +348,10 @@ export default function CommandPalette({
     }> = [];
     const orderedFlat: CommandItem[] = [];
 
-    for (const groupName of GROUP_ORDER) {
-      const matches = scored.filter((item) => item.group === groupName);
+    for (const groupName of orderedGroups) {
+      const matches = scoredEntries
+        .filter((entry) => entry.item.group === groupName)
+        .map((entry) => entry.item);
       if (matches.length === 0) continue;
       const indexed = matches.map((item) => {
         const flatIndex = orderedFlat.length;
@@ -518,6 +571,7 @@ export default function CommandPalette({
                       id={`cmdk-opt-${item.id}`}
                       type="button"
                       role="option"
+                      tabIndex={-1}
                       aria-selected={isActive}
                       className="cmdk-item"
                       data-active={isActive}

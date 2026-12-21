@@ -484,12 +484,14 @@ function Footer() {
                   <span>WhatsApp Desk</span>
                 </a>
               </li>
-              <li>
-                <a href={CONTACT.emailHref}>
-                  <Mail size={15} aria-hidden="true" />
-                  <span>{CONTACT.email}</span>
-                </a>
-              </li>
+              {CONTACT.emails.map((item) => (
+                <li key={item.address}>
+                  <a href={item.href}>
+                    <Mail size={15} aria-hidden="true" />
+                    <span>{item.address}</span>
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
@@ -513,7 +515,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteViaKeyboard, setPaletteViaKeyboard] = useState(false);
   const [activeSection, setActiveSection] = useState<string>("");
-  const { pathname } = useLocation();
+  const { pathname, hash, key } = useLocation();
 
   const openPalette = useCallback((viaKeyboard: boolean) => {
     setMenuOpen(false);
@@ -597,6 +599,26 @@ export default function App() {
       window.removeEventListener("hashchange", resolveActive);
     };
   }, [pathname]);
+
+  useEffect(() => {
+    if (!hash) return;
+    const targetId = hash.slice(1);
+    if (!targetId) return;
+
+    let frame2 = 0;
+    const frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        const target = document.getElementById(targetId);
+        if (!target) return;
+        target.scrollIntoView({ behavior: "auto", block: "start" });
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame1);
+      window.cancelAnimationFrame(frame2);
+    };
+  }, [pathname, hash, key]);
 
   return (
     <MotionConfig reducedMotion="user">
